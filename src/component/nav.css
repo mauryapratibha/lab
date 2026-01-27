@@ -1,0 +1,66 @@
+/* ==============================
+   STRONG FIX FOR MOBILE OVERFLOW
+============================== */
+
+/* Bottom navbar boundary lock */
+.bottom-navbar {
+  position: relative;
+  z-index: 900;
+  overflow: hidden;          /* 🔑 MOST IMPORTANT LINE */
+  background: #fff;
+}
+
+/* Desktop unchanged */
+@media (min-width: 992px) {
+  .bottom-navbar .navbar-collapse {
+    position: static;
+  }
+}
+
+/* ===== Mobile View ===== */
+@media (max-width: 991px) {
+
+  /* Force collapse inside parent */
+  .bottom-navbar .navbar-collapse {
+    position: relative !important;   /* ❗ override bootstrap */
+    top: 0 !important;
+    left: 0 !important;
+    width: 100%;
+    background: #fff;
+    padding: 10px 0;
+    overflow: hidden;
+  }
+
+  /* UL full width */
+  .bottom-navbar .navbar-nav {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+  }
+
+  /* Each item */
+  .bottom-navbar .nav-item {
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Links as blocks */
+  .bottom-navbar .nav-link {
+    display: block;
+    width: 100%;
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+  }
+
+  .bottom-navbar .nav-item:last-child .nav-link {
+    border-bottom: none;
+  }
+}
+.top-navbar {
+  height: 80px;
+}
+
+.bottom-navbar {
+  margin-top: 80px;
+}

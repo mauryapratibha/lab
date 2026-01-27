@@ -1,0 +1,76 @@
+/* Offer Cards */
+.offer-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  /* background-color: #f8f9fa !important; */
+}
+
+.offer-card:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Category cards */
+.card-container {
+  overflow: hidden;
+  border-radius: 10px;
+  transition: transform 0.3s ease;
+}
+
+.card-container:hover {
+  transform: scale(1.03);
+}
+
+/* Product layout */
+.row.g-3 {
+  margin-top: 1rem;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .offer-card img {
+    width: 60px;
+    height: 60px;
+  }
+  .offer-card h6 {
+    font-size: 0.9rem;
+  }
+}
+.spotlight-slide {
+  height: 80px; /* slider container height */
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.spotlight-slide img {
+  width: 100%;        /* full width */
+  height: auto;       /* maintain aspect ratio */
+  max-height: 80px;   /* adjust to reduce height */
+  object-fit: contain; /* no crop */
+}
+.special-slide {
+  display: inline-block;
+  margin-right: 16px; /* yaha gap define karo */
+}
+
+.special-slide:last-child {
+  margin-right: 0; /* last slide ke baad gap remove */
+}
+/* --- force spacing between react-slick slides --- */
+.slick-slide > div {
+  margin: 0 8px !important;   /* 👈 card ke beech ka gap */
+}
+
+.slick-list {
+  margin: 0 -8px !important;  /* 👈 edges align karne ke liye */
+}
+
+.slick-track {
+  display: flex !important;   /* 👈 ensure flex layout for correct spacing */
+}
+
+
+
+
+

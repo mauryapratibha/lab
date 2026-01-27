@@ -1,0 +1,140 @@
+/* Equal border around all cards */
+.card {
+  border: 2px solid #e0e0e0 !important;
+  border-radius: 1rem !important;
+}
+
+/* ✅ Selected checkbox highlight */
+.selected-test {
+  background-color: #e6f4ea !important; /* light green background */
+  border-left: 4px solid #6d5034 !important; /* green side border */
+  font-weight: 500;
+  color: #34656D;/* dark green text */
+  transition: all 0.2s ease-in-out;
+}
+
+/* Hover effect */
+.list-group-item:hover {
+  background-color: #f8f9fa;
+}
+
+/* Custom checkbox style (no blue) */
+.form-check-input {
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  border: 2px solid #888;
+  background-color: #fff;
+  transition: all 0.2s ease-in-out;
+}
+.form-check-input:checked {
+  background-color: #34656D;
+  border-color:#34656D;
+}
+.form-check-input:focus {
+  box-shadow: none !important;
+  outline: none;
+}
+
+/* Alert for selected summary */
+/* Selected tests summary - Red background with white text */
+.selected-summary {
+  background-color: #b71c1c !important; /* Bootstrap red */
+  color: #fff !important;               /* White text */
+  border-left: 4px solid #b71c1c;      /* Darker red side border */
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+
+/* Fix height for Blood Test Card */
+.scrollable-list {
+  max-height: 350px; /* adjust height as you want (300–400px ideal) */
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  border: 1px solid #fff;
+  border-radius: 0.5rem;
+}
+
+/* Scrollbar styling (modern browsers) */
+.scrollable-list::-webkit-scrollbar {
+  width: 6px;
+}
+.scrollable-list::-webkit-scrollbar-thumb {
+  background-color: #b0b0b0;
+  border-radius: 3px;
+}
+.scrollable-list::-webkit-scrollbar-thumb:hover {
+  background-color: #888;
+}
+/* lab page of css start from here */
+
+/* Smooth gradient headings */
+.text-gradient {
+  background: linear-gradient(90deg, #34656D, #ff9f43);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Left Card Styling */
+.left-card {
+  background: linear-gradient(135deg, #fefafa, #fff);
+  height: 40vh; /* reduced height to half the viewport */
+  min-height: 250px; /* ensures it doesn't shrink too much on small screens */
+  overflow-y: auto; /* scroll if content overflows */
+  padding: 1rem; /* optional, for spacing inside the card */
+}
+
+
+.scrollable-list {
+  max-height: 300px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid #dcdbdb;
+}
+
+.selected-test {
+  background-color: #A3CCDA !important;
+  /* color: #34656D; */
+  font-weight: 500;
+}
+
+/* Right Card - Individual test cards */
+.test-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.test-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 16px rgba(255, 111, 97, 0.2);
+}
+
+/* Images inside cards */
+.test-card img {
+  height: 110px; /* 👈 kam height */
+  object-fit: contain;
+  background: #fafafa;
+  padding: 8px;
+  transition: transform 0.3s ease;
+}
+
+.test-card:hover img {
+  transform: scale(1);
+}
+
+
+/* Selected tests summary */
+.selected-summary {
+  background: #ffece9;
+  border-left: 4px solid #34656D;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .scrollable-list {
+    max-height: 200px;
+  }
+}

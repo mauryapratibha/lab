@@ -1,0 +1,60 @@
+/* ===== GLOBAL RESET (IMPORTANT) ===== */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+/* ===== SIGNIN PAGE ===== */
+.signin-container {
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Bootstrap row extra issues fix */
+.signin-row {
+  min-height: 100vh;
+  margin: 0;
+}
+
+/* Left video section */
+.signin-video {
+  width: 100%;
+  height: 100vh;       /* viewport ka 90% */
+  max-height: 1000px;  /* max height increase */
+  object-fit: cover;
+  display: block;
+}
+
+
+/* Responsive for smaller screens */
+@media (max-width: 992px) {
+  .signin-video {
+    height: 70vh;       /* mobile ke liye thodi badhayi */
+    max-height: 500px;  /* mobile max-height */
+  }
+}
+
+
+/* Right form section */
+.signin-form-wrapper {
+  background-color: #ffffff;
+}
+
+/* Inner form box */
+.signin-form-box {
+  width: 100%;
+  max-width: 400px;
+  padding: 0 1rem;
+}
+
+/* OTP input alignment fix */
+.signin-otp input {
+  width: 45px;
+  font-size: 1.2rem;
+  text-align: center;
+}
