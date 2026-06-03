@@ -28,13 +28,12 @@ export default function FeaturedBrands() {
 
   return (
     <div className="container text-center mt-5 mb-5" style={{ maxWidth: "1000px" }}>
-      <h4
-        className="fw-bold text-danger mb-5"
-        style={{ fontSize: "24px", letterSpacing: "0.5px" }}
-      >
-        Featured Brands
-      </h4>
-
+     
+       {/* <div className="mt-4 me-4" style={{ marginTop: 0, paddingTop: 0 }}> */}
+ 
+  <h4 className="text-2xl md:text-3xl font-extrabold mb-6 text-red-600 tracking-wide text-center">
+Feature Brand
+</h4>
       {/* Internal CSS */}
       <style>{`
         .brand-card {

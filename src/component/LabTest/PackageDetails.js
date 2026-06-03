@@ -1,221 +1,136 @@
+// src/pages/PackageDetails.js
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { useParams } from "react-router-dom";
-import { useCart } from "../../context/CartContext";
-import { FaStar } from "react-icons/fa";
-import "bootstrap/dist/css/bootstrap.min.css";
+import { useParams, useNavigate } from "react-router-dom";
+import PackagesSection from "./PackagesSection";
+import { useLabCart } from "../../context/LabCartContext";
+import "../../index.css"; // Tailwind styles
 
 export default function PackageDetails() {
   const { id } = useParams();
-  const { addToCart } = useCart();
+  const navigate = useNavigate();
+  const packageId = Number(id);
 
-  const [pkg, setPkg] = useState(null);
-  const [tests, setTests] = useState([]);
+  const [packages, setPackages] = useState([]);
+  const [selectedPackage, setSelectedPackage] = useState(null);
 
-  const [openDrawer, setOpenDrawer] = useState(false);
-  const [selectedTest, setSelectedTest] = useState(null);
+  const labId = 1; 
+  const { handleAddItem, showReplacePopup, pendingItem, confirmReplaceCart, cancelReplaceCart } = useLabCart();
 
   useEffect(() => {
-    const fetchPackage = async () => {
-      const res = await axios.get(
-        "https://online-tech.in/api/MasterAPI/TestPackagesById",
-        { params: { PackageId: id } }
-      );
-
-      if (res.data?.succeeded && res.data.data?.length) {
-        const data = res.data.data[0];
-        setPkg(data);
-
-        if (data.testPackageDetailsJson) {
-          setTests(JSON.parse(data.testPackageDetailsJson));
+    const loadPackages = async () => {
+      try {
+        const res = await axios.get(`https://online-tech.in/api/Package?id=${labId}`);
+        if (Array.isArray(res.data)) {
+          setPackages(res.data);
+          const pkg = res.data.find((p) => Number(p.packageId) === packageId);
+          if (!pkg) {
+            setSelectedPackage({ packageName: "Unknown Package", packagePrice: 0, details: [] });
+            return;
+          }
+          if (!Array.isArray(pkg.details)) pkg.details = [];
+          pkg.details = pkg.details.map((t, idx) => ({
+            id: t.id || t.TestID || idx,
+            testName: t.testName || t.TestName || "Unknown Test",
+            testPrice: t.testPrice || t.TestPrice || 0,
+          }));
+          setSelectedPackage(pkg);
         }
+      } catch (err) {
+        setSelectedPackage({ packageName: "Error loading package", packagePrice: 0, details: [] });
       }
     };
-    fetchPackage();
-  }, [id]);
+    loadPackages();
+  }, [labId, packageId]);
 
-  if (!pkg) return null;
+  if (!selectedPackage) return <p className="text-center mt-10 text-gray-500">Loading package...</p>;
+
+  const addPackageToCart = () => {
+    if (!selectedPackage?.details?.length) return;
+    selectedPackage.details.forEach((test) => {
+      handleAddItem(
+        { testID: test.id, testName: test.testName, testPrice: test.testPrice, labId },
+        labId
+      );
+    });
+  };
 
   return (
-    <>
-      {/* OVERLAY */}
-      {openDrawer && (
-        <div
-          onClick={() => setOpenDrawer(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.4)",
-            zIndex: 9990,
-          }}
+    <div className="max-w-4xl mx-auto px-4 py-6">
+      {/* Package Title */}
+      <div className="mb-6 text-center">
+        <h2 className="text-3xl font-bold text-red-600">{selectedPackage.packageName}</h2>
+        <p className="text-xl text-green-600 font-semibold mt-2">
+          {selectedPackage.discountPrice && selectedPackage.discountPrice > 0 ? (
+            <>
+              <span className="line-through text-gray-400 mr-2">{selectedPackage.packagePrice}</span>
+              {selectedPackage.discountPrice}
+            </>
+          ) : (
+            selectedPackage.packagePrice
+          )}
+        </p>
+      </div>
+
+      {/* Included Tests */}
+      <div className="mb-8">
+        <h3 className="text-xl font-semibold mb-4">Included Tests</h3>
+        {selectedPackage.details.length === 0 ? (
+          <p className="text-gray-500 text-center">Is package me koi test nahi hai.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {selectedPackage.details.map((test) => (
+              <div key={test.id} className="bg-white shadow rounded-lg p-4 flex flex-col items-center h-36 justify-between">
+                <h4 className="font-medium text-gray-800 text-center truncate w-full">{test.testName}</h4>
+                <p className="text-green-600 font-bold">₹{test.testPrice}</p>
+                <button
+                  onClick={() =>
+                    handleAddItem({ testID: test.id, testName: test.testName, testPrice: test.testPrice, labId }, labId)
+                  }
+                  className="flex items-center space-x-1 px-3 py-1 rounded-full border border-green-700 text-green-700 bg-green-100 text-sm font-medium transition-all duration-200 hover:scale-105"
+                >
+                  <span>Add</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Add Full Package Button */}
+      {selectedPackage.details.length > 0 && (
+        <div className="text-center mb-8">
+          <button
+            onClick={addPackageToCart}
+            className="px-6 py-2 rounded-full bg-green-600 text-white font-semibold hover:bg-green-700 transition-colors"
+          >
+            Add Full Package to Cart
+          </button>
+        </div>
+      )}
+
+      {/* Other Packages Section */}
+      {packages.length > 1 && (
+        <PackagesSection
+          packages={packages.filter((p) => p.packageId !== packageId)}
+          onPackageClick={(pkgId) => navigate(`/PackageDetails/${pkgId}`)}
         />
       )}
 
-      {/* RIGHT SLIDER PANEL */}
-      {openDrawer && selectedTest && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            right: 0,
-            width: "420px",
-            height: "100vh",
-            background: "#fff",
-            boxShadow: "-2px 0 10px rgba(0,0,0,0.2)",
-            zIndex: 9999,
-            overflowY: "auto",
-            transition: "all 0.3s ease",
-          }}
-        >
-          <div className="p-3 border-bottom d-flex justify-content-between">
-            <h5 className="m-0">{selectedTest.TestName}</h5>
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => setOpenDrawer(false)}
-            >
-              ✖
+      {/* Replace Cart Popup */}
+      {showReplacePopup && pendingItem && (
+        <div className="bg-white p-4 shadow rounded border mt-6 max-w-md mx-auto text-center">
+          <p className="mb-4">Cart me already items hai dusre lab ke. Replace karna hai?</p>
+          <div className="flex justify-center gap-4">
+            <button className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700" onClick={confirmReplaceCart}>
+              Yes
             </button>
-          </div>
-
-          <div className="p-3">
-            <img
-              src={selectedTest.Image || "https://placehold.co/300x200"}
-              className="img-fluid mb-3"
-              alt={selectedTest.TestName}
-            />
-
-            <p className="text-muted">{selectedTest.Description || "No description available"}</p>
-
-            <div className="fw-bold mb-3">Price: ₹{selectedTest.TestPriceInPackage}</div>
-
-            <button
-              className="btn btn-danger w-100"
-              onClick={() => addToCart(selectedTest)}
-            >
-              Add to Cart
+            <button className="px-4 py-2 bg-gray-300 text-gray-800 rounded hover:bg-gray-400" onClick={cancelReplaceCart}>
+              No
             </button>
           </div>
         </div>
       )}
-
-      {/* MAIN PAGE */}
-      <div className="container-fluid py-4">
-        <div className="row g-4 align-items-start mb-4 mt-2">
-          {/* LEFT IMAGE */}
-          <div className="col-md-4">
-            <div className="border rounded p-3 bg-white text-center">
-              <img
-                src={
-                  pkg.packageImage
-                    ? `https://online-tech.in/PackageImage/${pkg.packageImage}`
-                    : "https://placehold.co/300x200"
-                }
-                alt={pkg.packageName}
-                className="img-fluid"
-                style={{
-                  height: "290px",
-                  width: "100%",
-                  objectFit: "contain",
-                }}
-              />
-            </div>
-          </div>
-
-          {/* RIGHT DETAILS */}
-          <div className="col-md-8">
-            <h4 className="fw-bold mb-1">{pkg.packageName}</h4>
-
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <span className="badge bg-success">
-                4.2 <FaStar size={12} />
-              </span>
-              <small className="text-muted">2,900 Ratings</small>
-            </div>
-
-            <p className="text-muted mb-3">{pkg.description}</p>
-
-            {/* RATING BOX */}
-            <div className="border rounded p-3 bg-white">
-              <h6 className="fw-bold mb-3">Product Ratings & Reviews</h6>
-
-              <div className="row">
-                <div className="col-md-3 text-center">
-                  <div
-                    className="fw-bold text-success"
-                    style={{ fontSize: "36px" }}
-                  >
-                    3.9 ★
-                  </div>
-                  <small className="text-muted">
-                    3102 Ratings <br /> 1822 Reviews
-                  </small>
-                </div>
-
-                <div className="col-md-9">
-                  {[
-                    ["Excellent", "65%", "bg-success", "2010"],
-                    ["Very Good", "15%", "bg-success", "406"],
-                    ["Good", "10%", "bg-warning", "238"],
-                    ["Average", "0%", "bg-secondary", "0"],
-                    ["Poor", "12%", "bg-danger", "448"],
-                  ].map(([label, width, color, count], i) => (
-                    <div className="d-flex align-items-center mb-2" key={i}>
-                      <span style={{ width: "90px" }}>{label}</span>
-                      <div
-                        className="progress flex-grow-1 mx-2"
-                        style={{ height: "8px" }}
-                      >
-                        <div className={`progress-bar ${color}`} style={{ width }} />
-                      </div>
-                      <span className="text-muted small">{count}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* INCLUDED TESTS */}
-        <h4 className="fw-bold text-danger text-center mb-3">Included Tests</h4>
-
-        <div className="row g-3">
-          {tests.map((test) => (
-            <div className="col-6 col-md-4 col-lg-3" key={test.Id}>
-              <div className="card border-0 shadow-sm h-100 text-center">
-                <div className="card-body p-3">
-                  <img
-                    src={test.Image || "https://placehold.co/200"}
-                    className="img-fluid"
-                    alt={test.TestName}
-                    style={{ cursor: "pointer" }}
-                    onClick={() => {
-                      setSelectedTest(test);
-                      setOpenDrawer(true);
-                    }}
-                  />
-
-                  <h6 className="fw-semibold mb-1" style={{ fontSize: "14px" }}>
-                    {test.TestName}
-                  </h6>
-
-                  <span className="badge bg-success mb-2">4.2 ★</span>
-
-                  <div className="fw-bold">₹{test.TestPriceInPackage}</div>
-
-                  <button
-                    className="btn btn-danger btn-sm mt-2 w-100"
-                    onClick={() => addToCart(test)}
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-      </div>
-    </>
+    </div>
   );
 }

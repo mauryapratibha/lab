@@ -10,28 +10,61 @@ const MASTER_API = `${BASE_API_URL}MasterAPI`;
 // 🟢 Get customer by ID
 export const getCustomerById = async (userId) => {
   try {
-    const res = await axios.get(
-      `${MASTER_API}/GetCustomersById`,
-      {
-        params: { id: userId },
-      }
-    );
+    if (!userId) {
+      console.warn("⚠️ userId missing");
+      return null;
+    }
 
-    if (res.data?.data) {
-      const data = res.data.data;
+    const res = await axios.get(`${MASTER_API}/GetCustomersById`, {
+      params: { id: userId },
+    });
 
-      return {
-        id: data.id || userId,
-        customerName: data.customerName || data.name || "",
-        emailId: data.emailId || data.email || "",
-        phoneNumber: data.phoneNumber || data.phone || "",
-      };
-    } else {
+    console.log("📦 RAW API RESPONSE 👉", res);
+
+    // ✅ Safe data extraction (handles nested response)
+    const data =
+      res?.data?.data ||   // most common case
+      res?.data ||         // fallback
+      null;
+
+    if (!data) {
       console.warn("⚠️ No customer data found for ID:", userId);
       return null;
     }
+
+    console.log("✅ EXTRACTED DATA 👉", data);
+
+    // ✅ FINAL CLEAN OBJECT (single source of truth)
+    return {
+      id: data.id || data.Id || userId,
+
+      customerName:
+        data.customerName ||
+        data.CustomerName ||
+        data.name ||
+        "",
+
+      emailId:
+        data.emailId ||
+        data.EmailId ||
+        data.email ||
+        "",
+
+      phoneNumber:
+        data.phoneNumber ||
+        data.PhoneNumber ||
+        data.phone ||
+        "",
+
+      photo:
+        data.photo ||
+        data.Photo ||
+        data.UploadPhoto ||
+        "",
+    };
+
   } catch (err) {
     console.error("❌ Error fetching customer by ID:", err);
-    throw err;
+    return null; // ❗ crash nahi karega UI
   }
 };

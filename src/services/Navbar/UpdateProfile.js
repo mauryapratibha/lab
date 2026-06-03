@@ -1,46 +1,91 @@
-// Base URL from environment variable
 const API_BASE = process.env.REACT_APP_API_URL;
 
-
+/* ================= FETCH CUSTOMER ================= */
 export const fetchCustomerById = async (id) => {
   try {
-    const response = await fetch(`${API_BASE}MasterAPI/GetCustomersById?id=${id}`);
-    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+    const response = await fetch(
+      `${API_BASE}MasterAPI/GetCustomersById?id=${id}`
+    );
 
-    const result = await response.json();
-    console.log("Fetch API response:", result);
+    const text = await response.text();
+    const result = JSON.parse(text);
 
-    if (result.succeeded && result.data) {
-      return result.data; 
-    } else {
-      throw new Error(result.message || "Failed to fetch customer");
+    console.log("📦 FETCH CUSTOMER:", result);
+
+    if (!response.ok) {
+      throw new Error(result?.message || "Fetch failed");
     }
+
+    return result?.data || result;
   } catch (error) {
-    console.error("fetchCustomerById Error:", error);
+    console.error("❌ fetchCustomerById Error:", error);
     throw error;
   }
 };
 
+/* ================= UPDATE CUSTOMER ================= */
 export const updateCustomer = async (formData) => {
   try {
-    const response = await fetch(`${API_BASE}MasterAPI/UpdateCustomer`, {
+    const fd = new FormData();
+
+    fd.append("Id", formData.get("Id") || "");
+    fd.append("CustomerName", formData.get("CustomerName") || "");
+    fd.append("EmailId", formData.get("EmailId") || "");
+    fd.append("PhoneNumber", formData.get("PhoneNumber") || "");
+
+    // 🔥 FIX DOB FORMAT
+    const dob = formData.get("DOB");
+    fd.append(
+      "DOB",
+      dob ? new Date(dob).toISOString() : ""
+    );
+
+    fd.append("BloodGroup", Number(formData.get("BloodGroup") || 0));
+    fd.append("Gender", Number(formData.get("Gender") || 0));
+
+    const photo = formData.get("UploadPhoto");
+    if (photo) {
+      fd.append("UploadPhoto", photo);
+    }
+
+    console.log("🚀 FINAL FORM DATA:");
+    for (let p of fd.entries()) {
+      console.log(p[0], p[1]);
+    }
+
+    const res = await fetch(`${API_BASE}MasterAPI/UpdateCustomer`, {
       method: "POST",
-      body: formData,
-    
+      body: fd,
     });
 
-    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+    const data = await res.json();
 
-    const result = await response.json();
-    console.log("Update API response:", result);
+    console.log("📦 RESPONSE:", data);
 
-    if (result.succeeded) {
-      return result.data; 
-    } else {
-      throw new Error(result.message || "Failed to update customer");
+    if (!res.ok) {
+      throw new Error(data?.message || "Update failed");
     }
-  } catch (error) {
-    console.error("updateCustomer Error:", error);
-    throw error;
+
+    return data;
+  } catch (err) {
+    console.error("❌ updateCustomer Error:", err);
+    throw err;
+  }
+};
+
+/* ================= BLOOD GROUPS ================= */
+export const fetchBloodGroups = async () => {
+  try {
+    const res = await fetch(
+      "https://online-tech.in/api/MasterAPI/GetBloodGroups"
+    );
+
+    const text = await res.text();
+    const result = JSON.parse(text);
+
+    return Array.isArray(result) ? result : result?.data || [];
+  } catch (err) {
+    console.error(err);
+    return [];
   }
 };

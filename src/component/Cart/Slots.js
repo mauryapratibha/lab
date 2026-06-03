@@ -1,84 +1,150 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import DatePicker from "react-datepicker";
+import axios from "axios";
 import "react-datepicker/dist/react-datepicker.css";
-import { format, addMinutes, setHours, setMinutes, startOfDay, isAfter } from "date-fns";
+import { format, addMinutes, setHours, setMinutes, startOfDay } from "date-fns";
+
+import { UserContext } from "../../context/UserContext";
+import { getCartByUserId } from "../../services/Cart/CartPage";
+import { SlotContext } from "../../context/SlotContext";
 
 export default function Slots() {
+  const { user } = useContext(UserContext);
+  const { selectedSlot, setSelectedSlot } = useContext(SlotContext);
+
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [slots, setSlots] = useState([]);
-  const [currentSlot, setCurrentSlot] = useState("");
+  const [storeId, setStoreId] = useState(null);
 
-  // Slot generation
-  const generateSlots = (date) => {
-    const startHour = 9;  // 9 AM
-    const endHour = 18;   // 6 PM
-    const interval = 30;  // 30 min
-    const slotArray = [];
-
-    let slotTime = setHours(setMinutes(startOfDay(date), 0), startHour);
-
-    while (slotTime <= setHours(setMinutes(startOfDay(date), 0), endHour)) {
-      slotArray.push(slotTime);
-      slotTime = addMinutes(slotTime, interval);
-    }
-
-    // Filter past slots if today
-    if (format(date, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd")) {
-      return slotArray.filter((slot) => isAfter(slot, new Date()));
-    }
-
-    return slotArray;
-  };
-
+  /* ================= GET STORE ID ================= */
   useEffect(() => {
-    const generatedSlots = generateSlots(selectedDate);
-    setSlots(generatedSlots);
+    const fetchCart = async () => {
+      if (!user?.userId) return;
 
-    // Current slot for today
-    if (format(selectedDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd")) {
-      const now = new Date();
-      const roundedMinutes = Math.ceil(now.getMinutes() / 30) * 30;
-      const slot = setMinutes(setHours(startOfDay(now), now.getHours()), roundedMinutes);
-      setCurrentSlot(isAfter(slot, now) ? format(slot, "HH:mm") : "");
-    } else {
-      setCurrentSlot("");
+      try {
+        const cart = await getCartByUserId(user.userId);
+
+        if (cart?.items?.length > 0) {
+          setStoreId(cart.items[0].storeId);
+        }
+      } catch (err) {
+        console.error("Cart API error:", err);
+      }
+    };
+
+    fetchCart();
+  }, [user]);
+
+  /* ================= FETCH SHIFT ================= */
+  useEffect(() => {
+    const fetchShift = async () => {
+      if (!storeId) return;
+
+      try {
+        const resp = await axios.get(
+          `https://online-tech.in/api/CompanyAPI/GetShiftByStore?storeId=${storeId}`
+        );
+
+        generateSlots(resp.data);
+      } catch (err) {
+        console.error("Shift API error:", err);
+      }
+    };
+
+    fetchShift();
+  }, [storeId, selectedDate]);
+
+  /* ================= GENERATE SLOTS ================= */
+  const generateSlots = (shiftData) => {
+    const jsDay = selectedDate.getDay();
+    const dayOfWeek = jsDay === 0 ? 7 : jsDay;
+
+    const todayShift = shiftData.find(
+      (shift) => shift.dayOfWeek === dayOfWeek
+    );
+
+    if (!todayShift || !todayShift.openTime || !todayShift.closeTime) {
+      setSlots([]);
+      return;
     }
-  }, [selectedDate]);
 
-  const handleUpdate = () => {
-    const updatedSlots = generateSlots(selectedDate);
-    setSlots(updatedSlots);
+    const [openH, openM] = todayShift.openTime.split(":").map(Number);
+    const [closeH, closeM] = todayShift.closeTime.split(":").map(Number);
+
+    let start = setHours(setMinutes(startOfDay(selectedDate), openM), openH);
+    let end = setHours(setMinutes(startOfDay(selectedDate), closeM), closeH);
+
+    const now = new Date();
+    const slotList = [];
+
+    while (start < end) {
+      if (
+        format(selectedDate, "yyyy-MM-dd") === format(now, "yyyy-MM-dd") &&
+        start < now
+      ) {
+        start = addMinutes(start, 60);
+        continue;
+      }
+
+      slotList.push(format(start, "hh:mm a"));
+      start = addMinutes(start, 60);
+    }
+
+    setSlots(slotList);
   };
 
   return (
-    <div className="p-3 border rounded mb-4">
-      <h5>Available Slots</h5>
+    <div className="p-3 border rounded-3 mt-2 shadow-sm bg-white">
 
-      <div className="mb-3 d-flex align-items-center">
+      {/* TITLE */}
+      <h5 className="mb-2 fw-bold text-dark">Select Slot</h5>
+
+      {/* DATE PICKER (14 DAYS LIMIT) */}
+      <div className="mb-3">
+        <label className="form-label text-muted small mb-1">
+          Select Date
+        </label>
+
         <DatePicker
           selected={selectedDate}
           onChange={(date) => setSelectedDate(date)}
-          className="form-control"
+          minDate={new Date()}
+          maxDate={addMinutes(new Date(), 14 * 24 * 60)}
+          dateFormat="dd MMM yyyy"
+          className="form-control py-2 px-3 rounded-3 border-0 shadow-sm"
+          placeholderText="Select Date"
         />
-        <button className="btn btn-primary ms-2" onClick={handleUpdate}>
-          Update Slots
-        </button>
       </div>
 
-      {currentSlot && (
-        <div className="mb-2">
-          <strong>Current Slot:</strong> {currentSlot}
-        </div>
-      )}
+      {/* SLOTS */}
+      <div className="d-flex flex-wrap gap-2">
+        {slots.length === 0 ? (
+          <span className="text-danger fw-semibold">
+            No slots available
+          </span>
+        ) : (
+          slots.map((slot, index) => (
+            <button
+              key={index}
+              className={`btn btn-sm rounded-pill px-3 py-1 ${
+                selectedSlot?.time === slot
+                  ? "btn-danger"
+                  : "btn-outline-danger"
+              }`}
+              style={{ minWidth: "85px" }}
+              onClick={() =>
+                setSelectedSlot({
+                  date: selectedDate,
+                  time: slot
+                })
+              }
+            >
+              {slot}
+            </button>
+          ))
+        )}
+      </div>
 
-      <ul className="list-group">
-        {slots.length === 0 && <li className="list-group-item">No slots available</li>}
-        {slots.map((slot) => (
-          <li key={slot} className="list-group-item">
-            {format(slot, "HH:mm")}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

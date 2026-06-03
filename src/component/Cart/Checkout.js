@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 export default function CheckoutModal({
   totalAmount,
@@ -19,57 +21,45 @@ export default function CheckoutModal({
 
   const payableAmount = Number(totalAmount || 0) - Number(totalDiscount || 0);
 
-  /* ---------------- FETCH ADDRESS ---------------- */
   useEffect(() => {
     axios
-      .get(
-        `https://online-tech.in/api/Customer/GetUserAddressByUserId/${userId}`
-      )
+      .get(`https://online-tech.in/api/Customer/GetUserAddressByUserId/${userId}`)
       .then((res) => {
         setAddressList(res.data || []);
         if (res.data?.length > 0) setSelectedAddressId(res.data[0].id);
       })
-      .catch(() => alert("Failed to load address"));
+      .catch(() => toast.error("Failed to load address"));
   }, [userId]);
 
-  /* ---------------- FETCH CART ---------------- */
   useEffect(() => {
     axios
-      .get(
-        `https://online-tech.in/api/MasterAPI/GetCartByUserId?userId=${userId}`
-      )
-      .then((res) => setCartData(res.data?.data?.[0] || null))
-      .catch(() => alert("Failed to load cart"));
+      .get(`https://online-tech.in/api/MasterAPI/GetCartByUserId?userId=${userId}`)
+      .then((res) => setCartData(res.data?.data?.[0] || { itemsJson: "[]" }))
+      .catch(() => setCartData({ itemsJson: "[]" }));
   }, [userId]);
 
-  /* ---------------- CHECK MEDICINE ---------------- */
   const isMedicineOrder = useMemo(() => {
     if (!cartData?.itemsJson) return false;
-
     try {
       const items = JSON.parse(cartData.itemsJson);
+      if (!Array.isArray(items)) return false;
       return items.some((item) => item.ItemType === "Medicine");
     } catch {
       return false;
     }
   }, [cartData]);
 
-  /* ---------------- PLACE ORDER ---------------- */
   const handlePlaceOrder = async () => {
-    if (!selectedAddressId) return alert("Please select address");
-    if (!cartData) return alert("Cart empty");
+    if (!selectedAddressId) return toast.error("Please select address");
+    if (!cartData) return toast.error("Cart empty");
 
-    // ❌ Date Time validation ONLY if NOT medicine
     if (!isMedicineOrder) {
-      if (!deliveryDate) return alert("Select delivery date");
-      if (!deliveryTime) return alert("Select delivery time");
+      if (!deliveryDate) return toast.error("Select delivery date");
+      if (!deliveryTime) return toast.error("Select delivery time");
     }
 
-    if (
-      selectedMethod?.paymenName === "Wallet" &&
-      walletBalance < payableAmount
-    ) {
-      return alert("Wallet balance low");
+    if (selectedMethod?.paymenName === "Wallet" && walletBalance < payableAmount) {
+      return toast.error("Wallet balance low");
     }
 
     setIsProcessing(true);
@@ -80,13 +70,11 @@ export default function CheckoutModal({
       orderNumber: "ORD" + Date.now(),
       orderStatus: 1,
       paymentStatus: 1,
-      paymentMethod: selectedMethod?.paymentMethodId || 1,
+      paymentMethod: selectedMethod?.id || 1,
       subTotal: Number(totalAmount),
       discountAmount: Number(totalDiscount),
       userAddressId: selectedAddressId,
       finalAmount: Number(payableAmount),
-
-      // ✅ MEDICINE = NULL
       deliveryDate: isMedicineOrder ? null : deliveryDate,
       deliveryTime: isMedicineOrder ? null : deliveryTime,
     };
@@ -95,24 +83,19 @@ export default function CheckoutModal({
       console.log("📦 FINAL ORDER PAYLOAD");
       console.table(payload);
 
-      const res = await axios.post(
-        "https://online-tech.in/api/Order/CreateOrder",
-        payload
-      );
-
+      const res = await axios.post("https://online-tech.in/api/Order/CreateOrder", payload);
       console.log("✅ ORDER RESPONSE", res.data);
 
-      alert("Order placed successfully");
+      toast.success("Order placed successfully");
       onClose();
     } catch (err) {
       console.error("❌ ORDER ERROR", err.response?.data || err);
-      alert("Order failed");
+      toast.error("Order failed");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  /* ---------------- UI ---------------- */
   return (
     <div
       style={{
@@ -125,6 +108,7 @@ export default function CheckoutModal({
         zIndex: 1000,
       }}
     >
+      <ToastContainer position="bottom-right" autoClose={3000} /> {/* ✅ bottom-right */}
       <div
         style={{
           background: "#fff",
@@ -154,7 +138,6 @@ export default function CheckoutModal({
 
         <h5>Checkout</h5>
 
-        {/* Address */}
         <label className="form-label">Select Address</label>
         <select
           className="form-select mb-3"
@@ -169,7 +152,6 @@ export default function CheckoutModal({
           ))}
         </select>
 
-        {/* Date Time ONLY IF NOT MEDICINE */}
         {!isMedicineOrder && (
           <div className="row mb-3">
             <div className="col-md-6">
@@ -182,7 +164,6 @@ export default function CheckoutModal({
                 onChange={(e) => setDeliveryDate(e.target.value)}
               />
             </div>
-
             <div className="col-md-6">
               <label className="form-label">Delivery Time</label>
               <input
@@ -201,7 +182,6 @@ export default function CheckoutModal({
           </p>
         )}
 
-        {/* Summary */}
         <p>Total: ₹{totalAmount}</p>
         <p>Discount: ₹{totalDiscount}</p>
         <p>

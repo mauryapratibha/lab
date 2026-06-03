@@ -34,53 +34,124 @@ const getCurrentLocation = () => {
 /* ================= Nearby Labs ================= */
 export const fetchNearbyLabsData = async (latitude, longitude) => {
   try {
-    console.log("📡 API call with:");
-    console.log("Latitude :", latitude);
-    console.log("Longitude:", longitude);
+    console.log("📡 API call with:", latitude, longitude);
 
     const response = await axios.get(`${BASE_URL}Lab/nearbyStores`, {
-      params: { latitude, longitude },
+      params: {
+        latitude: Number(latitude),
+        longitude: Number(longitude),
+      },
     });
 
-    const labsData = response.data?.data;
-    if (!Array.isArray(labsData)) return [];
+    console.log("📦 FULL RESPONSE 👉", response.data);
+
+    // 🔥 IMPORTANT FIX
+    let labsData = [];
+
+    if (Array.isArray(response.data)) {
+      labsData = response.data;
+    } else if (Array.isArray(response.data?.data)) {
+      labsData = response.data.data;
+    } else {
+      console.warn("⚠️ Unexpected API format");
+      return [];
+    }
+
+    console.log("✅ FINAL LABS ARRAY 👉", labsData);
 
     return labsData.map((lab) => {
-      // ✅ Original image logic with placeholder
-      let imageUrl = "https://placehold.co/400x250?text=No+Image+Available";
+      let imageUrl = "https://placehold.co/400x250?text=No+Image";
 
       if (lab.lab_image?.trim()) {
-        const cleanName = lab.lab_image.trim().replace(/\s/g, "%20");
-        imageUrl = `https://online-tech.in/LabImage/${cleanName}`;
+        const clean = lab.lab_image.trim().replace(/\s/g, "%20");
+        imageUrl = `https://online-tech.in/LabImage/${clean}`;
       }
 
       return {
         id: lab.id,
-        name: lab.lab_name || "Unnamed Lab",
-        phone: lab.phone_no || "N/A",
-        email: lab.email || "N/A",
-        description: lab.description || "No description",
-        address: lab.address || "N/A",
+        name: lab.lab_name,
+        description: lab.description,
+        address: lab.address,
         latitude: Number(lab.latitude),
         longitude: Number(lab.longnitude),
         distanceKm: lab.distanceKm,
         image: imageUrl,
-        isActive: lab.isActive ?? true,
+        isActive: lab.isActive,
       };
     });
+
   } catch (error) {
-    console.error("❌ Nearby labs error:", error);
+    console.error("❌ API ERROR:", error);
     return [];
   }
 };
 
-/* ================= UI SAFE FUNCTION ================= */
+/* ================= UI SAFE FUNCTION (FINAL FIX) ================= */
 export const fetchLabsData = async () => {
   try {
-    const { lat, lng } = await getCurrentLocation();
-    return await fetchNearbyLabsData(lat, lng);
+    let lat = null;
+    let lng = null;
+
+    // ✅ Try to get location (optional)
+    try {
+      const location = await getCurrentLocation();
+      lat = location.lat;
+      lng = location.lng;
+    } catch (err) {
+      console.warn("⚠️ Location not available, using fallback API");
+    }
+
+    // ✅ Case 1: If location exists → nearby API
+    if (lat && lng) {
+      const nearby = await fetchNearbyLabsData(lat, lng);
+
+      // ✅ FIX 3: fallback if empty
+      if (nearby && nearby.length > 0) {
+        return nearby;
+      }
+
+      console.warn("⚠️ Nearby empty → fallback to all labs");
+    }
+
+    // ✅ Case 2: Fallback API (NO location required)
+    const response = await axios.get(`${BASE_URL}Lab/nearbyStores`);
+
+    console.log("📦 FALLBACK RESPONSE 👉", response.data);
+
+    const labsData =
+      response.data?.data || response.data || [];
+
+    if (!Array.isArray(labsData)) return [];
+
+    const mapped = labsData
+      .filter((lab) => lab.isLab && lab.isActive)
+      .map((lab) => {
+        let imageUrl = "https://placehold.co/400x250?text=No+Image+Available";
+
+        if (lab.lab_image?.trim()) {
+          const cleanName = lab.lab_image.trim().replace(/\s/g, "%20");
+          imageUrl = `https://online-tech.in/LabImage/${cleanName}`;
+        }
+
+        return {
+          id: lab.id,
+          name: lab.lab_name || "Unnamed Lab",
+          description: lab.description || "No description",
+          address: lab.address || "N/A",
+          latitude: Number(lab.latitude),
+          longitude: Number(lab.longnitude),
+          distanceKm: lab.distanceKm,
+          image: imageUrl,
+          isActive: lab.isActive ?? true,
+        };
+      });
+
+    console.log("✅ FALLBACK LABS 👉", mapped);
+
+    return mapped;
+
   } catch (error) {
-    console.error("❌ Cannot fetch labs without location:", error);
+    console.error("❌ Cannot fetch labs:", error);
     return [];
   }
 };

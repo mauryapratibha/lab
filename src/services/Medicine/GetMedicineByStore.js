@@ -3,46 +3,52 @@ import axios from "axios";
 const BASE_URL = "https://online-tech.in/api/Medicine";
 const IMAGE_BASE_URL = "https://online-tech.in/companymedicineImage/";
 
-/**
- * Fetch medicines by storeId
- * @param {number} storeId
- * @returns {Array}
- */
-export const fetchMedicinesByStore = async (storeId) => {
+export const fetchMedicinesByStore = async (
+  storeId,
+  pageNumber = 1,
+  pageSize = 10
+) => {
   if (!storeId) {
     console.warn("⚠️ storeId missing");
     return [];
   }
 
   try {
-    const url = `${BASE_URL}/GetMedicineByStore?store=${storeId}`;
-    console.log("📡 API CALL:", url);
+    const url = `${BASE_URL}/GetMedicineByStore?store=${storeId}&pageNumber=${pageNumber}&pageSize=${pageSize}`;
 
-    const response = await axios.get(url, {
-      headers: { "Content-Type": "application/json" },
-    });
+    console.log("📡 API CALL 👉", url);
 
-    console.log("✅ API RESPONSE:", response.data);
+    const response = await axios.get(url);
 
-    const rawData = Array.isArray(response.data)
-      ? response.data
-      : Array.isArray(response.data?.data)
-      ? response.data.data
-      : [];
+    console.log("✅ RESPONSE 👉", response.data);
 
-    const formattedData = rawData.map((item) => ({
+    const rawData = response?.data?.data;
+
+    if (!Array.isArray(rawData)) {
+      console.warn("❌ No array data मिला", response.data);
+      return [];
+    }
+
+    // 🔥 IMPORTANT FIX: normalize id
+    const formatted = rawData.map((item) => ({
       ...item,
+
+      // ✅ STANDARD PRODUCT ID (MOST IMPORTANT FIX)
+      id: item.companyMedicineId,
+
+      // optional safety alias (future use)
+      productId: item.companyMedicineId,
+
       image: item.image
         ? `${IMAGE_BASE_URL}${item.image.trim().replace(/\s/g, "%20")}`
         : "https://placehold.co/100x100?text=No+Image",
     }));
 
-    return formattedData;
+    console.log("💊 FINAL DATA 👉", formatted);
+
+    return formatted;
   } catch (error) {
-    console.error(
-      "API ERROR:",
-      error?.response?.data || error.message
-    );
+    console.error("❌ API ERROR:", error?.response || error.message);
     return [];
   }
 };

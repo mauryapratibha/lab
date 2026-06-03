@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { FaArrowLeft, FaPlusCircle, FaCheckCircle } from "react-icons/fa";
 import { updateWalletBalance } from "../../../services/Wallet/AddWallet";
+import MinAmountModal from "./MinAmountModal"; // ✅ import modal
 
 export default function AddWallet({ wallet, onBack, customerId }) {
   const [amount, setAmount] = useState("");
@@ -10,6 +11,7 @@ export default function AddWallet({ wallet, onBack, customerId }) {
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("");
   const [currentBalance, setCurrentBalance] = useState(wallet?.currentBalance || 0);
+  const [showMinModal, setShowMinModal] = useState(false); // ✅ modal state
 
   const quickAmounts = [100, 200, 500, 1000];
 
@@ -19,9 +21,12 @@ export default function AddWallet({ wallet, onBack, customerId }) {
 
   const handleAddAmount = async () => {
     if (loading) return;
-    if (!amount || amount <= 0) {
-      setMessage("Please enter a valid amount.");
-      setStatus("error");
+
+    const numericAmount = Number(amount);
+
+    // ✅ Check if amount < 500
+    if (!numericAmount || numericAmount < 500) {
+      setShowMinModal(true);
       return;
     }
 
@@ -29,12 +34,12 @@ export default function AddWallet({ wallet, onBack, customerId }) {
     setMessage("");
 
     try {
-      const res = await updateWalletBalance(customerId, amount);
+      const res = await updateWalletBalance(customerId, numericAmount);
       console.log("Wallet API Response:", res);
 
       if (res.ok && res.data?.succeeded) {
         setStatus("success");
-        setMessage(res.data.message || `₹${amount} added successfully!`);
+        setMessage(res.data.message || `₹${numericAmount} added successfully!`);
 
         const updatedBalance = res.data?.data?.currentBalance || wallet?.currentBalance || 0;
         setCurrentBalance(Number(updatedBalance));
@@ -87,9 +92,7 @@ export default function AddWallet({ wallet, onBack, customerId }) {
                 key={amt}
                 type="button"
                 className={`btn fw-semibold px-3 py-2 ${
-                  amount == amt
-                    ? "btn-danger text-white"
-                    : "btn-outline-danger"
+                  amount == amt ? "btn-danger text-white" : "btn-outline-danger"
                 }`}
                 onClick={() => setAmount(amt)}
                 disabled={loading}
@@ -145,6 +148,13 @@ export default function AddWallet({ wallet, onBack, customerId }) {
           </button>
         )}
       </div>
+
+      {/* ✅ Min Amount Modal */}
+      <MinAmountModal
+        show={showMinModal}
+        onClose={() => setShowMinModal(false)}
+        minAmount={500}
+      />
     </div>
   );
 }

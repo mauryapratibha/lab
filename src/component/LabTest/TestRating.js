@@ -8,7 +8,6 @@ const TestRating = ({ testId }) => {
   const [selectedRating, setSelectedRating] = useState(0);
   const [averageRating, setAverageRating] = useState(0);
   const [hover, setHover] = useState(null);
-  const [categoryId, setCategoryId] = useState(null);
   const [review, setReview] = useState("");
   const [ratingList, setRatingList] = useState([]);
   const [showRatingSection, setShowRatingSection] = useState(false);
@@ -17,8 +16,9 @@ const TestRating = ({ testId }) => {
   const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
   const userId = Number(user?.userId);
 
+  const CATEGORY_ID = 2; // hardcoded category
+
   /* ================= API ================= */
-  const getAllTests = () => axios.get(`${API_BASE}Lab/GetTestAll`);
   const getRatings = (categoryId, productId) =>
     axios.get(`${API_BASE}Rating/GetRatingDetail?CategoryId=${categoryId}&ProductId=${productId}`);
   const insertRating = (payload) =>
@@ -28,28 +28,10 @@ const TestRating = ({ testId }) => {
   const deleteRating = (ratingId) =>
     axios.get(`${API_BASE}Rating/RatingDelete?Id=${ratingId}`);
 
-  /* ================= Load category ================= */
-  useEffect(() => {
-    if (!testId) return;
-    const loadCategory = async () => {
-      try {
-        const res = await getAllTests();
-        const test = res.data.find((t) => Number(t.testID) === Number(testId));
-        if (!test) return;
-
-        setCategoryId(Number(test.categoryID));
-        fetchRatings(Number(test.categoryID), Number(testId));
-      } catch (err) {
-        console.error("Category load error:", err);
-      }
-    };
-    loadCategory();
-  }, [testId]);
-
   /* ================= Fetch Ratings ================= */
-  const fetchRatings = async (catId, productId) => {
+  const fetchRatings = async (productId) => {
     try {
-      const res = await getRatings(catId, productId);
+      const res = await getRatings(CATEGORY_ID, productId);
       const list = res.data || [];
       setRatingList(list);
 
@@ -61,11 +43,9 @@ const TestRating = ({ testId }) => {
         return;
       }
 
-      // Average rating
       const avg = list.reduce((sum, r) => sum + r.ratingpoint, 0) / list.length;
       setAverageRating(avg);
 
-      // Logged-in user rating
       const myRatings = list.filter((r) => Number(r.created_by) === userId);
       if (myRatings.length) {
         const latest = myRatings.sort((a, b) => new Date(b.created_date) - new Date(a.created_date))[0];
@@ -80,10 +60,14 @@ const TestRating = ({ testId }) => {
     }
   };
 
+  useEffect(() => {
+    if (!testId) return;
+    fetchRatings(Number(testId));
+  }, [testId]);
+
   /* ================= Insert / Update ================= */
   const handleSubmitRating = async () => {
     if (!selectedRating) return alert("Please select rating");
-    if (!categoryId) return alert("Category not loaded");
     if (!userId) return alert("User not logged in");
 
     const payload = {
@@ -91,7 +75,7 @@ const TestRating = ({ testId }) => {
       remark: review || "",
       ratingpoint: Number(selectedRating),
       userId: Number(userId),
-      categoryId: Number(categoryId),
+      categoryId: CATEGORY_ID,
       productId: Number(testId),
     };
 
@@ -103,7 +87,7 @@ const TestRating = ({ testId }) => {
         await insertRating(payload);
         alert("✅ Rating submitted");
       }
-      fetchRatings(categoryId, testId);
+      fetchRatings(testId);
       setShowRatingSection(false);
     } catch (err) {
       console.error("Submit error:", err);
@@ -122,7 +106,7 @@ const TestRating = ({ testId }) => {
       setReview("");
       setMyRatingId(null);
       setShowRatingSection(false);
-      fetchRatings(categoryId, testId);
+      fetchRatings(testId);
     } catch (err) {
       console.error("Delete error:", err);
       alert("Delete failed");
@@ -130,99 +114,135 @@ const TestRating = ({ testId }) => {
   };
 
   /* ================= UI ================= */
-  return (
-    <div className="card p-3 shadow-sm">
-      <h5 className="fw-bold">Product Ratings & Reviews</h5>
-      <h3 className="text-success">
-        {averageRating.toFixed(1)} ⭐ ({ratingList.length})
-      </h3>
+ return (
+  <div className="bg-white rounded-xl border shadow-sm p-4 space-y-4">
 
-      {!showRatingSection && (
-        <button
-          className="btn btn-outline-primary w-100 mb-3"
-          onClick={() => setShowRatingSection(true)}
-        >
-          {myRatingId ? "Edit your rating" : "Rate this product"}
-        </button>
-      )}
+    {/* HEADER */}
+    <div className="flex items-center justify-between">
+      <h5 className="font-semibold text-gray-800">
+        Ratings & Reviews
+      </h5>
 
-      {showRatingSection && (
-        <>
-          <div className="mb-2">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <FaStar
-                key={s}
-                size={26}
-                style={{ cursor: "pointer" }}
-                color={s <= (hover || selectedRating) ? "#ffc107" : "#ccc"}
-                onMouseEnter={() => setHover(s)}
-                onMouseLeave={() => setHover(null)}
-                onClick={() => setSelectedRating(s)}
-              />
-            ))}
-          </div>
+      <div className="text-right">
+        <p className="text-lg font-bold text-green-600">
+          {averageRating.toFixed(1)} ⭐
+        </p>
+        <p className="text-xs text-gray-500">
+          {ratingList.length} reviews
+        </p>
+      </div>
+    </div>
 
-          <textarea
-            className="form-control mb-2"
-            placeholder="Write your review"
-            value={review}
-            onChange={(e) => setReview(e.target.value)}
-          />
+    {/* BUTTON */}
+    {!showRatingSection && (
+      <button
+        onClick={() => setShowRatingSection(true)}
+        className="w-full border border-blue-500 text-blue-500 py-2 rounded-lg text-sm font-medium hover:bg-blue-50"
+      >
+        {myRatingId ? "Edit your rating" : "Rate this test"}
+      </button>
+    )}
 
-          <div className="d-flex gap-2">
-            <button
-              className="btn btn-primary flex-grow-1"
-              onClick={handleSubmitRating}
-            >
-              {myRatingId ? "Update Rating" : "Submit Rating"}
-            </button>
-            {myRatingId && (
-              <button className="btn btn-danger" onClick={handleDeleteRating}>
-                Delete
-              </button>
-            )}
-          </div>
-        </>
-      )}
+    {/* RATING INPUT */}
+    {showRatingSection && (
+      <div className="space-y-3">
 
-      {/* ================= All users ratings (Read-only) ================= */}
-      {ratingList.length > 0 && (
-        <div className="mt-3">
-          <h6 className="fw-bold mb-2">All Ratings</h6>
-          {ratingList.map((r) => (
-            <div key={r.id} className="border rounded p-2 mb-2 bg-light">
-              <div className="d-flex justify-content-between align-items-center">
-                <div>
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <FaStar
-                      key={s}
-                      size={16}
-                      color={s <= r.ratingpoint ? "#ffc107" : "#ccc"}
-                    />
-                  ))}
-                </div>
-                {Number(r.created_by) === userId && (
-                  <div>
-                    <FaEdit
-                      className="text-primary me-2"
-                      style={{ cursor: "pointer" }}
-                      onClick={() => setShowRatingSection(true)}
-                    />
-                    <FaTrash
-                      className="text-danger"
-                      style={{ cursor: "pointer" }}
-                      onClick={handleDeleteRating}
-                    />
-                  </div>
-                )}
-              </div>
-              {r.remark && <p className="mb-1 mt-1 text-muted">{r.remark}</p>}
-            </div>
+        {/* STARS */}
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((s) => (
+            <FaStar
+              key={s}
+              size={24}
+              className="cursor-pointer transition"
+              color={s <= (hover || selectedRating) ? "#facc15" : "#d1d5db"}
+              onMouseEnter={() => setHover(s)}
+              onMouseLeave={() => setHover(null)}
+              onClick={() => setSelectedRating(s)}
+            />
           ))}
         </div>
-      )}
-    </div>
-  );
+
+        {/* TEXTAREA */}
+        <textarea
+          className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+          placeholder="Write your review..."
+          value={review}
+          onChange={(e) => setReview(e.target.value)}
+        />
+
+        {/* ACTION BUTTONS */}
+        <div className="flex gap-2">
+          <button
+            onClick={handleSubmitRating}
+            className="flex-1 bg-blue-500 text-white py-2 rounded-lg text-sm hover:bg-blue-600"
+          >
+            {myRatingId ? "Update" : "Submit"}
+          </button>
+
+          {myRatingId && (
+            <button
+              onClick={handleDeleteRating}
+              className="bg-red-500 text-white px-4 rounded-lg text-sm hover:bg-red-600"
+            >
+              Delete
+            </button>
+          )}
+        </div>
+      </div>
+    )}
+
+    {/* ALL REVIEWS */}
+    {ratingList.length > 0 && (
+      <div className="space-y-2">
+        <h6 className="text-sm font-semibold text-gray-700">
+          All Reviews
+        </h6>
+
+        {ratingList.map((r) => (
+          <div
+            key={r.id}
+            className="border rounded-lg p-3 bg-gray-50"
+          >
+            <div className="flex justify-between items-center">
+
+              {/* STARS */}
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <FaStar
+                    key={s}
+                    size={14}
+                    color={s <= r.ratingpoint ? "#facc15" : "#d1d5db"}
+                  />
+                ))}
+              </div>
+
+              {/* ACTIONS */}
+              {Number(r.created_by) === userId && (
+                <div className="flex gap-2">
+                  <FaEdit
+                    className="text-blue-500 cursor-pointer"
+                    onClick={() => setShowRatingSection(true)}
+                  />
+                  <FaTrash
+                    className="text-red-500 cursor-pointer"
+                    onClick={handleDeleteRating}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* REVIEW */}
+            {r.remark && (
+              <p className="text-xs text-gray-600 mt-1">
+                {r.remark}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+);
 };
 
 export default TestRating;

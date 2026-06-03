@@ -1,111 +1,112 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import UpdateProfileModal from "./UpdateProfileModal";
 
 export default function ProfileMenu({ user, onLogout }) {
   const navigate = useNavigate();
-  const [showModal, setShowModal] = useState(false);
 
-  const displayName =
-    user?.identifier?.length > 12
-      ? user.identifier.slice(0, 12) + "..."
-      : user.identifier;
+  const [showModal, setShowModal] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+
+  // ✅ FIX: force re-render safe sync
+  useEffect(() => {
+    if (!user) {
+      setDisplayName("User");
+      return;
+    }
+
+    const name = user.customerName || user.identifier || "User";
+
+    setDisplayName(
+      name.length > 12 ? name.slice(0, 12) + "..." : name
+    );
+  }, [user?.customerName, user?.identifier]);
+
+  const handleNavigate = (path) => {
+    navigate(path);
+    setShowDropdown(false);
+  };
 
   return (
-    <>
-      <style>{`
-        /* ================= PROFILE BUTTON ================= */
-        .profile-btn {
-          white-space: nowrap;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
+    <div className="dropdown" style={{ position: "relative" }}>
 
-        /* ================= DROPDOWN ================= */
-        .profile-dropdown {
-          min-width: 180px;
-        }
+      {/* PROFILE BUTTON */}
+      <button
+        className="btn btn-outline-danger fw-semibold rounded-pill profile-btn"
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowDropdown((prev) => !prev);
+        }}
+      >
+        <i className="bi bi-person-circle fs-5"></i>
 
-        /* ================= MOBILE VIEW ================= */
-        @media (max-width: 576px) {
-          .profile-btn {
-            padding: 6px 10px;
-            font-size: 14px;
-          }
+        {/* OPTIONAL: avatar support if you want later */}
+        {user?.photo && (
+          <img
+            src={`${user.photo}?t=${Date.now()}`}
+            alt="profile"
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: "50%",
+              marginLeft: 8,
+              objectFit: "cover",
+            }}
+          />
+        )}
 
-          /* hide name on very small screens */
-          .profile-name {
-            display: none;
-          }
+        <span className="profile-name">{displayName}</span>
+      </button>
 
-          .profile-dropdown {
-            min-width: 100%;
-          }
-        }
+      {/* DROPDOWN */}
+      <ul
+        className={`dropdown-menu dropdown-menu-end shadow-sm profile-dropdown ${
+          showDropdown ? "show" : ""
+        }`}
+        style={{ minWidth: "180px" }}
+      >
+        <li>
+          <button
+            className="dropdown-item"
+            onClick={() => handleNavigate("/profile")}
+          >
+            My Profile
+          </button>
+        </li>
 
-        /* ================= TABLET VIEW ================= */
-        @media (max-width: 768px) {
-          .profile-btn {
-            font-size: 15px;
-          }
-        }
-      `}</style>
+        <li>
+          <button
+            className="dropdown-item"
+            onClick={() => {
+              setShowModal(true);
+              setShowDropdown(false);
+            }}
+          >
+            Update Profile
+          </button>
+        </li>
 
-      <div className="dropdown">
-        <button
-          className="btn btn-outline-danger fw-semibold rounded-pill dropdown-toggle profile-btn"
-          type="button"
-          id="profileMenuButton"
-          data-bs-toggle="dropdown"
-          aria-expanded="false"
-        >
-          <i className="bi bi-person-circle fs-5"></i>
-          <span className="profile-name">{displayName}</span>
-        </button>
+        <li>
+          <hr className="dropdown-divider" />
+        </li>
 
-        <ul
-          className="dropdown-menu dropdown-menu-end shadow-sm profile-dropdown"
-          aria-labelledby="profileMenuButton"
-        >
-          <li>
-            <button
-              className="dropdown-item"
-              onClick={() => navigate("/profile")}
-            >
-              My Profile
-            </button>
-          </li>
+        <li>
+          <button
+            className="dropdown-item text-danger"
+            onClick={onLogout}
+          >
+            Logout
+          </button>
+        </li>
+      </ul>
 
-          <li>
-            <button
-              className="dropdown-item"
-              onClick={() => setShowModal(true)}
-            >
-              Update Profile
-            </button>
-          </li>
-
-          <li>
-            <hr className="dropdown-divider" />
-          </li>
-
-          <li>
-            <button
-              className="dropdown-item text-danger"
-              onClick={onLogout}
-            >
-              Logout
-            </button>
-          </li>
-        </ul>
-
-        {/* ================= MODAL ================= */}
-        <UpdateProfileModal
-          show={showModal}
-          onClose={() => setShowModal(false)}
-        />
-      </div>
-    </>
+      {/* MODAL */}
+      <UpdateProfileModal
+        show={showModal}
+        onClose={() => setShowModal(false)}
+      />
+    </div>
   );
 }

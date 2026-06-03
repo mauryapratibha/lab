@@ -1,12 +1,14 @@
+// src/pages/Profile/FamilyMember/CreateFamilyMember.js
 import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import {
   insertFamilyMember,
   getAllRelations,
 } from "../../../services/Profile/FamilyMember/CreateFamilyMember";
+import BloodGroupDropdown from "../../../services/Profile/FamilyMember/BloodGroupDropdown";
 
-export default function CreateFamilyMember({ onCancel }) {
-  const user = JSON.parse(localStorage.getItem("medarphaUser"));
+export default function CreateFamilyMember({ onCancel, onSuccess }) {
+  const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
   const userId = user?.id || user?.userId;
 
   const [formData, setFormData] = useState({
@@ -26,28 +28,38 @@ export default function CreateFamilyMember({ onCancel }) {
 
   const [relations, setRelations] = useState([]);
   const [loading, setLoading] = useState(false);
-
-  // ---------------- Fetch Relations ----------------
-  const fetchRelations = async () => {
-    try {
-      const data = await getAllRelations();
-      setRelations(data);
-    } catch (err) {
-      console.error("Fetch Relations Error:", err);
-      toast.error("Failed to fetch relations");
-    }
-  };
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   useEffect(() => {
+    const fetchRelations = async () => {
+      try {
+        const data = await getAllRelations();
+        setRelations(data || []);
+      } catch (err) {
+        toast.error("Failed to fetch relations");
+      }
+    };
     fetchRelations();
   }, []);
 
-  // ---------------- Handle Input ----------------
   const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
 
     if (type === "file") {
       setFormData((prev) => ({ ...prev, photo: files[0] }));
+      setPreviewPhoto(URL.createObjectURL(files[0]));
+    } else if (name === "dateOfBirth") {
+      const today = new Date();
+      const dob = new Date(value);
+      let age = today.getFullYear() - dob.getFullYear();
+      const m = today.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+
+      setFormData((prev) => ({
+        ...prev,
+        dateOfBirth: value,
+        age: age >= 0 ? age : "",
+      }));
     } else {
       setFormData((prev) => ({
         ...prev,
@@ -56,9 +68,11 @@ export default function CreateFamilyMember({ onCancel }) {
     }
   };
 
-  // ---------------- Handle Submit ----------------
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!userId) return toast.error("User ID not found");
+
     setLoading(true);
 
     try {
@@ -67,7 +81,6 @@ export default function CreateFamilyMember({ onCancel }) {
       if (res?.succeeded) {
         toast.success(res.message || "Family member added successfully");
 
-        // reset form (stay on same page)
         setFormData({
           firstName: "",
           lastName: "",
@@ -82,11 +95,12 @@ export default function CreateFamilyMember({ onCancel }) {
           isDefault: false,
           photo: null,
         });
+        setPreviewPhoto(null);
+        onSuccess && onSuccess();
       } else {
         toast.error(res?.message || "Insert failed");
       }
-    } catch (err) {
-      console.error("Insert Error:", err);
+    } catch {
       toast.error("Insert failed");
     } finally {
       setLoading(false);
@@ -94,179 +108,188 @@ export default function CreateFamilyMember({ onCancel }) {
   };
 
   return (
-    <div className="container-fluid mt-4">
-      <div className="card shadow-sm p-4 w-100">
-        <h4 className="mb-4">Add Family Member</h4>
+    <div className="min-h-screen bg-gray-50 flex justify-center py-6 px-3">
+      <div className="w-full max-w-4xl bg-white rounded-2xl shadow-lg p-6">
+
+        {/* HEADER */}
+        <h2 className="text-2xl font-bold text-gray-800 mb-6">
+          Add Family Member
+        </h2>
 
         <form onSubmit={handleSubmit}>
-          <div className="row g-3">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
             {/* First Name */}
-            <div className="col-md-6">
-              <input
-                name="firstName"
-                className="form-control"
-                placeholder="First Name"
-                value={formData.firstName}
-                onChange={handleChange}
-                required
-              />
-            </div>
+            <input
+              name="firstName"
+              placeholder="First Name"
+              value={formData.firstName}
+              onChange={handleChange}
+              className="input"
+              required
+            />
 
             {/* Last Name */}
-            <div className="col-md-6">
-              <input
-                name="lastName"
-                className="form-control"
-                placeholder="Last Name"
-                value={formData.lastName}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              name="lastName"
+              placeholder="Last Name"
+              value={formData.lastName}
+              onChange={handleChange}
+              className="input"
+            />
 
             {/* Age */}
-            <div className="col-md-4">
-              <input
-                name="age"
-                type="number"
-                className="form-control"
-                placeholder="Age"
-                value={formData.age}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              name="age"
+              type="number"
+              placeholder="Age"
+              value={formData.age}
+              readOnly
+              className="input bg-gray-100"
+            />
 
             {/* Relation */}
-            <div className="col-md-8">
-              <select
-                name="relationId"
-                className="form-select"
-                value={formData.relationId}
-                onChange={handleChange}
-                required
-              >
-                <option value="">Select Relation</option>
-                {relations.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.relationName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              name="relationId"
+              value={formData.relationId}
+              onChange={handleChange}
+              className="input"
+              required
+            >
+              <option value="">Select Relation</option>
+              {relations.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.relationName}
+                </option>
+              ))}
+            </select>
 
             {/* Gender */}
-            <div className="col-md-6">
-              <select
-                name="gender"
-                className="form-select"
-                value={formData.gender}
-                onChange={handleChange}
-              >
-                <option value="">Select Gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-              </select>
-            </div>
+            <select
+              name="gender"
+              value={formData.gender}
+              onChange={handleChange}
+              className="input"
+            >
+              <option value="">Select Gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
 
             {/* DOB */}
-            <div className="col-md-6">
-              <input
-                name="dateOfBirth"
-                type="date"
-                className="form-control"
-                value={formData.dateOfBirth}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              type="date"
+              name="dateOfBirth"
+              value={formData.dateOfBirth}
+              onChange={handleChange}
+              className="input"
+            />
 
             {/* Height */}
-            <div className="col-md-6">
-              <input
-                name="heightCM"
-                type="number"
-                className="form-control"
-                placeholder="Height (CM)"
-                value={formData.heightCM}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              name="heightCM"
+              type="number"
+              placeholder="Height (CM)"
+              value={formData.heightCM}
+              onChange={handleChange}
+              className="input"
+            />
 
             {/* Weight */}
-            <div className="col-md-6">
-              <input
-                name="weightKG"
-                type="number"
-                className="form-control"
-                placeholder="Weight (KG)"
-                value={formData.weightKG}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              name="weightKG"
+              type="number"
+              placeholder="Weight (KG)"
+              value={formData.weightKG}
+              onChange={handleChange}
+              className="input"
+            />
 
             {/* Blood Group */}
-            <div className="col-md-6">
-              <input
-                name="bloodGroup"
-                className="form-control"
-                placeholder="Blood Group"
+            <div className="md:col-span-1">
+              <BloodGroupDropdown
                 value={formData.bloodGroup}
                 onChange={handleChange}
               />
             </div>
 
             {/* Address */}
-            <div className="col-md-6">
-              <input
-                name="address"
-                className="form-control"
-                placeholder="Address"
-                value={formData.address}
-                onChange={handleChange}
-              />
-            </div>
+            <input
+              name="address"
+              placeholder="Address"
+              value={formData.address}
+              onChange={handleChange}
+              className="input md:col-span-1"
+            />
 
             {/* Photo */}
-            <div className="col-12">
-              <input
-                type="file"
-                className="form-control"
-                onChange={handleChange}
-              />
+            <div className="md:col-span-2">
+              <input type="file" onChange={handleChange} className="input" />
 
-              {formData.photo && (
+              {previewPhoto && (
                 <img
-                  src={URL.createObjectURL(formData.photo)}
+                  src={previewPhoto}
                   alt="preview"
-                  className="img-thumbnail mt-2"
-                  style={{
-                    width: 120,
-                    height: 120,
-                    objectFit: "cover",
-                  }}
+                  className="mt-3 w-24 h-24 rounded-xl object-cover border"
                 />
               )}
             </div>
+
+            {/* Checkbox */}
+            <div className="md:col-span-2 flex items-center gap-2">
+              <input
+                type="checkbox"
+                name="isDefault"
+                checked={formData.isDefault}
+                onChange={handleChange}
+              />
+              <span className="text-sm text-gray-600">
+                Set as default
+              </span>
+            </div>
+
           </div>
 
-          {/* Buttons */}
-          <div className="d-flex justify-content-end mt-4">
+          {/* 🔥 STICKY BUTTONS */}
+          <div className="sticky bottom-0 bg-white pt-4 mt-6 flex justify-end gap-3 border-t">
+
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-5 py-2 rounded-lg border text-gray-600 hover:bg-gray-100 transition"
+            >
+              Cancel
+            </button>
+
             <button
               type="submit"
-              className="btn btn-primary me-2"
               disabled={loading}
+              className="px-6 py-2 rounded-lg bg-gradient-to-r from-red-500 to-pink-500 text-white font-semibold shadow hover:opacity-90 active:scale-95 transition"
             >
               {loading ? "Saving..." : "Save"}
             </button>
 
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onCancel}
-            >
-              Cancel
-            </button>
           </div>
         </form>
       </div>
+
+      {/* INPUT COMMON STYLE */}
+      <style>{`
+        .input {
+          width: 100%;
+          padding: 10px 12px;
+          border-radius: 10px;
+          border: 1px solid #e5e7eb;
+          outline: none;
+          transition: 0.2s;
+        }
+        .input:focus {
+          border-color: #ef4444;
+          box-shadow: 0 0 0 2px rgba(239,68,68,0.1);
+        }
+      `}</style>
     </div>
   );
 }

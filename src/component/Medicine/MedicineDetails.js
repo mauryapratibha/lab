@@ -1,130 +1,138 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import axios from "axios";
 
-export default function MedicineDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-
+export default function MedicineDetails({ id, onClose }) {
   const [medicine, setMedicine] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!id) return;
 
     const fetchMedicine = async () => {
       try {
+        setLoading(true);
+
+        console.log("🧪 MEDICINE ID:", id);
+
         const res = await axios.get(
           `https://online-tech.in/api/Medicine/GetMedicineById?id=${id}`
         );
-        setMedicine(res.data);
+
+        console.log("📦 RESPONSE:", res.data);
+
+        setMedicine(res.data || null);
       } catch (error) {
-        console.error(error);
+        console.error("❌ Error:", error);
+        setMedicine(null);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchMedicine();
   }, [id]);
 
+  // ================= LOADING =================
+  if (loading) {
+    return (
+      <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+        <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (!medicine) return null;
+
   return (
     <>
-      {/* Overlay */}
+      {/* OVERLAY */}
       <div
-        className="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"
-        style={{ zIndex: 1040 }}
-        onClick={() => navigate(-1)}
-      ></div>
+        className="fixed inset-0 bg-black/40 z-40"
+        onClick={onClose}
+      />
 
-      {/* Sliding Panel */}
+      {/* DRAWER */}
       <div
-        className="position-fixed top-0 end-0 bg-white shadow-lg overflow-auto"
-        style={{
-          width: "420px",
-          height: "100vh",
-          zIndex: 1050,
-          borderRadius: "0 0 0 20px",
-          animation: "slideIn 0.3s ease forwards",
-          display: "flex",
-          flexDirection: "column",
-          padding: "20px",
-        }}
+        className="fixed top-0 right-0 h-full w-[90%] sm:w-[420px] bg-white z-50 shadow-xl overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="btn-close position-absolute top-0 end-0 m-3"
-        ></button>
+        {/* HEADER */}
+        <div className="p-4 border-b sticky top-0 bg-white z-10 flex justify-between items-center">
+          <h4 className="font-semibold text-red-600">
+            Medicine Details
+          </h4>
 
-        {/* Only show content if medicine is loaded */}
-        {medicine && (
-          <>
-            <h4 className="fw-bold text-danger text-center mb-4">
-              {medicine.product}
-            </h4>
+          <button
+            onClick={onClose}
+            className="text-xl font-bold"
+          >
+            ✕
+          </button>
+        </div>
 
-            <div className="text-center mb-3">
-              <img
-                src={
-                  medicine.image
-                    ? `https://online-tech.in/MedicineImage/${medicine.image
-                        .trim()
-                        .replace(/\s/g, "%20")}`
-                    : "https://placehold.co/150x150"
-                }
-                alt={medicine.product}
-                className="img-fluid rounded shadow-sm"
-                style={{
-                  width: "180px",
-                  height: "180px",
-                  objectFit: "contain",
-                  backgroundColor: "#f8f9fa",
-                }}
-              />
-            </div>
+        {/* CONTENT */}
+        <div className="p-4 space-y-4">
 
-            <div className="text-center mb-3">
-              {medicine.mrpPrice && (
-                <span className="text-muted text-decoration-line-through me-2 fs-6">
-                  ₹{medicine.mrpPrice}
-                </span>
-              )}
-              <span className="text-danger fw-bold fs-5">
-                ₹{medicine.salePrice ?? "N/A"}
+          {/* NAME */}
+          <h5 className="text-lg font-semibold text-center">
+            {medicine.product}
+          </h5>
+
+          {/* IMAGE */}
+          <div className="flex justify-center">
+            <img
+              src={
+                medicine.image
+                  ? `https://online-tech.in/MedicineImage/${medicine.image
+                      ?.trim()
+                      .replace(/\s/g, "%20")}`
+                  : "https://placehold.co/150x150"
+              }
+              alt={medicine.product}
+              className="h-[160px] object-contain bg-gray-50 p-2 rounded"
+            />
+          </div>
+
+          {/* PRICE */}
+          <div className="text-center">
+            {medicine.mrpPrice && (
+              <span className="line-through text-gray-400 mr-2">
+                ₹{medicine.mrpPrice}
               </span>
-            </div>
+            )}
 
-            <div className="mb-4 border-top pt-3">
-              <p className="mb-2">
-                <strong>Expiry:</strong>{" "}
-                {medicine.expiry ? medicine.expiry.split("T")[0] : "N/A"}
-              </p>
-              <p className="mb-2">
-                <strong>Store:</strong> {medicine.storeId}
-              </p>
-              {medicine.description && (
-                <p className="mb-2 text-muted" style={{ fontSize: "0.9rem" }}>
-                  {medicine.description}
-                </p>
-              )}
-            </div>
+            <span className="text-green-600 font-bold text-xl">
+              ₹{medicine.salePrice}
+            </span>
+          </div>
 
-            <Link
-              to={`/get-medicine-by-store/${medicine.storeId}`}
-              className="btn btn-danger w-100 rounded-pill py-2 fw-semibold mt-auto"
-            >
-              Back to Store
-            </Link>
-          </>
-        )}
+          {/* DETAILS */}
+          <div className="text-sm text-gray-600 space-y-2">
+            <p>
+              <strong>Expiry:</strong>{" "}
+              {medicine.expiry
+                ? medicine.expiry.split("T")[0]
+                : "N/A"}
+            </p>
 
-        {/* slide animation */}
-        <style>
-          {`
-            @keyframes slideIn {
-              from { transform: translateX(100%); }
-              to   { transform: translateX(0); }
-            }
-          `}
-        </style>
+            <p>
+              <strong>Store:</strong> {medicine.storeId}
+            </p>
+
+            {medicine.description && (
+              <p>{medicine.description}</p>
+            )}
+          </div>
+
+          {/* BACK BUTTON */}
+          <Link
+            to={`/get-medicine-by-store/${medicine.storeId}`}
+            className="block text-center bg-red-500 text-white py-2 rounded"
+          >
+            Back to Store
+          </Link>
+        </div>
       </div>
     </>
   );

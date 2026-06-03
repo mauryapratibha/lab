@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaSearch } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import useSearchApi from "../../services/Navbar/useSearchApi";
@@ -6,161 +6,88 @@ import useSearchApi from "../../services/Navbar/useSearchApi";
 export default function SearchBar() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
 
   const navigate = useNavigate();
   const { results = [], loading } = useSearchApi(searchTerm);
 
-  const routeMap = {
-    1: "Labdetails",
-    2: "TestDetails",
-    3: "packages",
-  };
+  const placeholders = ["Search tests", "Search labs", "Search packages"];
+
+  useEffect(() => {
+    if (searchTerm) return;
+
+    const interval = setInterval(() => {
+      setPlaceholderIndex((prev) => (prev + 1) % placeholders.length);
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [searchTerm]);
 
   const handleSelect = (item) => {
+    let groupType = parseInt(item.groupType, 10);
+
+    if (item.name?.toLowerCase().includes("package")) {
+      groupType = 3;
+    }
+
     setShowDropdown(false);
     setSearchTerm("");
 
-    const gType = Number(item.groupType);
-    const route = routeMap[gType];
+    if (groupType === 1) {
+    navigate(`/Labdetails/${item.id}`, {
+      state: { lab: item }   // ✅ ADD ONLY THIS LINE
+    });
+  }
 
-    if (route) {
-      navigate(`/${route}/${item.id}`);
+    // TEST
+    else if (groupType === 2) {
+      navigate(`/TestDetail/${item.id}`);
+    }
+
+    // PACKAGE
+    else if (groupType === 3) {
+      navigate(`/Packages/${item.id}`);
     }
   };
 
   return (
-    <>
-      {/* 🔹 Responsive CSS with wider search bar */}
-      <style>{`
-        .search-bar-container {
-          width: 100%;
-          max-width: 800px; /* Desktop wider */
-          min-width: 250px;
-        }
+    <div className="relative w-full max-w-2xl mx-auto">
 
-        .search-input {
-          padding: 10px 20px;
-        }
+      <div className="flex items-center bg-gray-100 rounded-full px-4 py-2 border">
+        <FaSearch className="text-gray-400 mr-2" />
 
-        .search-icon {
-          padding: 15px 20px;
-        }
-
-        .search-dropdown {
-          max-height: 300px; /* Slightly taller dropdown */
-          overflow-y: auto;
-          z-index: 10;
-        }
-
-        @media (max-width: 992px) {
-          .search-bar-container {
-            max-width: 600px;
-          }
-          .search-input {
-            padding: 8px 15px;
-          }
-          .search-icon {
-            padding: 10px 15px;
-          }
-        }
-
-        @media (max-width: 768px) {
-          .search-bar-container {
-            max-width: 100%;
-          }
-          .search-input {
-            padding: 8px 12px;
-          }
-          .search-icon {
-            padding: 8px 12px;
-          }
-          .search-dropdown {
-            font-size: 14px;
-          }
-        }
-
-        @media (max-width: 500px) {
-          .search-input {
-            padding: 6px 10px;
-          }
-          .search-icon {
-            padding: 6px 10px;
-          }
-          .search-dropdown {
-            font-size: 13px;
-          }
-        }
-      `}</style>
-
-      <div className="position-relative search-bar-container">
-        <div
-          className="input-group rounded-pill shadow-sm"
-          style={{
-            border: searchTerm ? "2px solid #ff4d4f" : "2px solid #ccc",
-            overflow: "hidden",
-            alignItems: "center",
+        <input
+          type="text"
+          placeholder={placeholders[placeholderIndex]}
+          className="flex-1 bg-transparent outline-none text-sm"
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setShowDropdown(true);
           }}
-        >
-          <input
-            type="text"
-            className="form-control border-0 rounded-pill search-input"
-            placeholder="Search tests..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setShowDropdown(true);
-            }}
-          />
-
-          <span
-            className="input-group-text bg-secondary text-white search-icon"
-            style={{ border: "none", cursor: "pointer" }}
-          >
-            <FaSearch />
-          </span>
-        </div>
-
-        {showDropdown && searchTerm.trim() !== "" && (
-          <div className="border rounded-3 mt-2 bg-white shadow position-absolute w-100 search-dropdown">
-            {loading ? (
-              <div className="p-3 text-center text-muted">Searching...</div>
-            ) : results.length === 0 ? (
-              <div className="p-3 text-center text-muted">No results found</div>
-            ) : (
-              results.map((item) => {
-                const gType = Number(item.groupType);
-                return (
-                  <div
-                    key={item.id}
-                    className="p-3 mb-1"
-                    style={{
-                      cursor: "pointer",
-                      borderRadius: "12px",
-                      transition: "all 0.2s",
-                    }}
-                    onClick={() => handleSelect(item)}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.backgroundColor = "#fcf2f2")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.backgroundColor = "white")
-                    }
-                  >
-                    <span>{item.name}</span>
-                    <span className="text-muted ms-2">
-                      {gType === 1
-                        ? "(Lab)"
-                        : gType === 2
-                        ? "(Test Details)"
-                        : "(Packages)"}
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
+        />
       </div>
-    </>
+
+      {showDropdown && searchTerm.trim() !== "" && (
+        <div className="absolute w-full bg-white mt-2 shadow-md rounded-xl z-20">
+
+          {loading ? (
+            <div className="p-3 text-sm text-gray-400">Searching...</div>
+          ) : results.length === 0 ? (
+            <div className="p-3 text-sm text-gray-400">No results</div>
+          ) : (
+            results.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => handleSelect(item)}
+                className="px-4 py-2 hover:bg-red-50 cursor-pointer flex justify-between"
+              >
+                <span>{item.name}</span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }

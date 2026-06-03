@@ -5,104 +5,58 @@ export default function LabCard({ lab }) {
   const navigate = useNavigate();
 
   const handleViewDetails = () => {
-    if (lab.id) navigate(`/LabDetails/${lab.id}`);
+    if (lab?.id) {
+      navigate(`/LabDetails/${lab.id}`, {
+        state: { lab },
+      });
+    }
   };
+
+  if (!lab) return null;
 
   return (
     <div
-      className="lab-card shadow-sm"
-      style={{
-        width: "250px",
-        borderRadius: "16px",
-        overflow: "hidden",
-        cursor: "pointer",
-        transition: "transform 0.4s ease, box-shadow 0.4s ease",
-        perspective: "1000px",
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = "scale(1.05) translateY(-5px)";
-        e.currentTarget.style.boxShadow = "0 12px 25px rgba(0,0,0,0.15)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = "scale(1) translateY(0)";
-        e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.08)";
-      }}
+      onClick={handleViewDetails}
+      className="w-[240px] h-[320px] rounded-xl overflow-hidden cursor-pointer 
+      bg-white flex flex-col shadow-md hover:shadow-2xl 
+      transition duration-500 flex-shrink-0 group"
     >
-      {/* Image Section */}
-      <div style={{ position: "relative" }}>
+      {/* IMAGE (Same style as TrendingToday) */}
+      <div className="w-full h-[150px] flex items-center justify-center bg-gray-50 relative overflow-hidden">
         <img
           src={
-            lab.image ||
-            "https://placehold.co/400x250?text=No+Image+Available&font=roboto"
+            lab?.image ||
+            "https://placehold.co/400x250?text=No+Image"
           }
-          alt={lab.name}
-          style={{
-            width: "100%",
-            height: "160px",
-            objectFit: "cover",
-            display: "block",
-            borderTopLeftRadius: "16px",
-            borderTopRightRadius: "16px",
-          }}
+          alt={lab?.name}
+          className="w-full h-full object-fit transform group-hover:scale-105 transition duration-500"
           onError={(e) => {
-            e.target.onerror = null;
             e.target.src =
-              "https://placehold.co/400x250?text=Image+Not+Found&font=roboto";
+              "https://placehold.co/400x250?text=No+Image";
           }}
         />
-        {/* Email Badge */}
-        <div
-          style={{
-            position: "absolute",
-            bottom: "8px",
-            right: "8px",
-            background: "rgba(255, 255, 255, 0.9)",
-            borderRadius: "8px",
-            padding: "4px 8px",
-            fontSize: "0.75rem",
-            fontWeight: "600",
-            color: "#d63384",
-          }}
-        >
-          {lab.email || "Contact N/A"}
-        </div>
+
+        {/* optional overlay (same feel) */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-60 transition"></div>
       </div>
 
-      {/* Details Section */}
-      <div className="card-body d-flex flex-column justify-content-between p-3">
+      {/* DETAILS */}
+      <div className="flex-1 p-3 flex flex-col justify-between">
         <div>
-          <h6
-            className="fw-bold text-dark mb-1"
-            style={{ fontSize: "1rem", minHeight: "24px" }}
-          >
-            {lab.name}
+          <h6 className="font-semibold text-sm mb-1 truncate">
+            {lab?.name || "Unnamed Lab"}
           </h6>
 
-          <p
-            className="text-muted small mb-1"
-            style={{ minHeight: "40px", fontSize: "0.85rem" }}
-          >
-            <strong>Address:</strong> {lab.address || "No address available."}
+          <p className="text-xs text-gray-500 h-[32px] overflow-hidden">
+            {lab?.address || "No address available"}
           </p>
-
-          {lab.distanceKm !== undefined && (
-            <p className="text-muted small mb-0" style={{ fontSize: "0.85rem" }}>
-              <strong>Distance:</strong> {lab.distanceKm.toFixed(2)} km
-            </p>
-          )}
         </div>
 
-        <button
-          onClick={handleViewDetails}
-          className="btn btn-danger btn-sm w-100 fw-semibold mt-2"
-          style={{
-            borderRadius: "10px",
-            border: "none",
-            transition: "all 0.3s ease",
-          }}
-        >
-          View Details
-        </button>
+        <p className="text-xs text-gray-400 mt-2">
+          {lab?.distanceKm !== undefined
+            ? `${lab.distanceKm.toFixed(2)} km away`
+            : ""}
+        </p>
       </div>
     </div>
   );

@@ -1,144 +1,260 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
 import axios from "axios";
-import { useCart } from "../../context/CartContext";
-import TestSynonyms from "./TestSynonyms";
 import TestRating from "./TestRating";
-import { FaTimes, FaFlask } from "react-icons/fa";
 
-export default function TestDetails() {
-  const { id } = useParams();
-  const { addToCart } = useCart();
+import { FaFlask, FaShoppingCart } from "react-icons/fa";
+
+import { useParams } from "react-router-dom";
+import { useSelector, useDispatch } from "react-redux";
+
+import { useCartActions } from "../../hooks/useCartActions";
+
+import Slider from "react-slick";
+import "slick-carousel/slick/slick.css";
+import "slick-carousel/slick/slick-theme.css";
+
+import { openCartSlider } from "../../Redux/cartSliderSlice";
+
+export default function TestDetails({ id, onClose }) {
+  const { id: paramId } = useParams();
+  const finalId = id || paramId;
+
+  const dispatch = useDispatch();
 
   const [test, setTest] = useState(null);
+  const [synonyms, setSynonyms] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const API_BASE = process.env.REACT_APP_API_URL;
 
+  const cart = useSelector((state) => state.cart.items || []);
+
+  const { addWithReplaceCheck, removeItem, LoginPopupComponent } =
+    useCartActions();
+
+  /* ================= FETCH TEST ================= */
   useEffect(() => {
+    if (!finalId) return;
+
     const fetchTestDetails = async () => {
       try {
+        setLoading(true);
+
         const res = await axios.get(
-          `${API_BASE}MasterAPI/TestMasterByTestId?TestId=${id}`
+          `${API_BASE}MasterAPI/TestMasterByTestId?TestId=${finalId}`
         );
 
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          setTest(res.data[0]);
-        }
+        const testData = Array.isArray(res.data)
+          ? res.data[0]
+          : res.data;
+
+        setTest(testData || null);
+
+        const synRes = await axios.get(
+          `https://online-tech.in/api/MasterAPI/TestSynonymsByTestId`,
+          {
+            params: {
+              TestId: finalId,
+              page: 1,
+              pageSize: 10,
+            },
+          }
+        );
+
+        setSynonyms(synRes?.data?.data || []);
       } catch (err) {
-        console.error("API Error", err);
+        console.log("❌ TEST DETAILS ERROR:", err);
+        setTest(null);
+        setSynonyms([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchTestDetails();
-  }, [id, API_BASE]);
+  }, [finalId, API_BASE]);
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+        <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   if (!test) return null;
 
-  // ✅ Cart-safe object
-  const productForCart = {
-    testID: test.testID,
-    testName: test.testName,
-    testPrice: test.testPrice,
-    labId: test.labId,
-  };
+  const productId = Number(test?.testID || test?.id);
+  const originalPrice = Number(test?.testPrice) || 0;
+  const sellingPrice = Number(test?.sellingPrice) || originalPrice;
+
+  const discountAmount = originalPrice - sellingPrice;
+
+  const discountPercent =
+    originalPrice > 0
+      ? Math.round((discountAmount / originalPrice) * 100)
+      : 0;
+
+  const inCart = cart.some(
+    (item) => Number(item.productId) === Number(productId)
+  );
 
   return (
     <>
-      {/* BACKDROP */}
+      {/* OVERLAY */}
       <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          backgroundColor: "rgba(0,0,0,0.4)",
-          zIndex: 1040,
-        }}
+        className="fixed inset-0 bg-black/40 z-40"
+        onClick={onClose}
       />
 
-      {/* RIGHT SLIDER */}
+      {/* DRAWER */}
       <div
-        className="bg-white shadow-lg"
-        style={{
-          position: "fixed",
-          top: 0,
-          right: 0,
-          height: "100%",
-          width: "100%",
-          maxWidth: "420px",
-          zIndex: 1050,
-          overflowY: "auto",
-        }}
+        className="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-gray-50 z-50 shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER */}
-        <div className="border-bottom p-3 d-flex align-items-center justify-content-between">
-          <h6 className="mb-0 fw-bold">Test Details</h6>
-          <FaTimes
-            size={18}
-            style={{ cursor: "pointer" }}
-            onClick={() => window.history.back()}
-          />
+        <div className="bg-white border-b p-4 flex justify-between items-center">
+          <h4 className="flex items-center gap-2 font-semibold">
+            <FaFlask className="text-red-500" />
+            Test Details
+          </h4>
+
+          <button onClick={onClose} className="text-2xl">
+            ×
+          </button>
         </div>
 
-        {/* BODY */}
-        <div className="p-3">
-          {/* TEST INFO */}
-          <div className="d-flex align-items-start gap-3 mb-3">
-            <div
-              className="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center"
-              style={{ width: 42, height: 42 }}
-            >
-              <FaFlask />
-            </div>
-
-            <div>
-              <h6 className="fw-bold mb-1">{test.testName}</h6>
-              <small className="text-muted">
-                Report within {test.reportTime || "24 hrs"}
-              </small>
-            </div>
+        {/* CONTENT */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="bg-white p-4 rounded-xl border">
+            <TestRating testId={finalId} />
           </div>
 
-          {/* PRICE BOX */}
-          <div className="border rounded p-3 mb-3">
-            <div className="d-flex justify-content-between align-items-center">
-              <div>
-                <div className="fw-bold fs-5 text-danger">
-                  ₹{test.testPrice}
-                </div>
-                {test.mrpPrice && (
-                  <small className="text-muted text-decoration-line-through">
-                    ₹{test.mrpPrice}
-                  </small>
-                )}
-              </div>
-
-              <button
-                className="btn btn-danger fw-bold"
-                onClick={() => addToCart(productForCart)}
-              >
-                Add to Cart
-              </button>
-            </div>
-          </div>
-
-          {/* RATINGS */}
-          <div className="mb-4">
-            <TestRating testId={id} />
-          </div>
-
-
-          {/* DESCRIPTION */}
           {test.description && (
-            <div className="mb-4">
-              <h6 className="fw-bold">About Test</h6>
-              <p className="text-muted small">{test.description}</p>
+            <div className="bg-white p-4 rounded-xl border">
+              <h6 className="font-semibold mb-2">Description</h6>
+              <p className="text-sm text-gray-600">
+                {test.description}
+              </p>
+            </div>
+          )}
+
+          {synonyms.length > 0 && (
+            <div className="bg-white p-4 rounded-xl border">
+              <h6 className="font-semibold mb-3">
+                Related Tests
+              </h6>
+
+              <Slider
+                {...{
+                  dots: false,
+                  infinite: synonyms.length > 3,
+                  speed: 500,
+                  slidesToShow: 2,
+                  slidesToScroll: 1,
+                  arrows: true,
+                  responsive: [
+                    {
+                      breakpoint: 768,
+                      settings: { slidesToShow: 1 },
+                    },
+                  ],
+                }}
+              >
+                {synonyms.map((s, i) => (
+                  <div key={i} className="px-2">
+                    <div className="p-3 bg-gray-50 rounded-xl text-center">
+                      {s.testImage ? (
+                        <img
+                          src={`https://www.online-tech.in/TestMasterImage/${s.testImage}`}
+                          className="h-20 mx-auto object-contain"
+                          alt=""
+                        />
+                      ) : (
+                        <FaFlask className="text-gray-400 text-2xl mx-auto" />
+                      )}
+                      <p className="text-sm mt-2">
+                        {s.synonymName}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </Slider>
             </div>
           )}
         </div>
+
+        {/* FOOTER */}
+        <div className="border-t bg-white p-4">
+          {/* PRICE */}
+<div className="flex flex-col">
+  <div className="flex items-center gap-1">
+    <span className="text-sm font-bold text-green-600">
+      ₹{sellingPrice}
+    </span>
+
+    <span className="text-[10px] line-through text-gray-400">
+      ₹{originalPrice}
+    </span>
+  </div>
+
+  {discountAmount > 0 && (
+    <span className="text-[10px] text-red-500">
+      Save ₹{discountAmount}
+    </span>
+  )}
+</div>
+
+          <div className="flex gap-2">
+            {/* ADD / REMOVE */}
+            <button
+              onClick={() => {
+                const payload = {
+                  productId,
+                  categoryId: 2,
+                  price: sellingPrice,
+                  storeId:
+                    Number(test?.labId) ||
+                    Number(test?.storeId) ||
+                    0,
+                  productName: test?.testName || "",
+                };
+
+                inCart
+                  ? removeItem(payload)
+                  : addWithReplaceCheck(payload);
+              }}
+              className={`flex-1 py-2 rounded-lg font-bold flex items-center justify-center gap-2 ${
+                inCart
+                  ? "bg-red-500 text-white"
+                  : "bg-blue-600 text-white"
+              }`}
+            >
+              <FaShoppingCart />
+              {inCart ? "Remove" : "Add"}
+            </button>
+
+            {/* VIEW CART */}
+            <button
+              onClick={() => {
+                console.log("🛒 VIEW CART CLICKED");
+
+                if (onClose) onClose();
+
+                setTimeout(() => {
+                  console.log("✅ OPEN CART SLIDER");
+                  dispatch(openCartSlider());
+                }, 100);
+              }}
+              className="flex-1 py-2 border border-green-600 text-green-600 rounded-lg font-bold"
+            >
+              View Cart
+            </button>
+          </div>
+        </div>
       </div>
+
+      {LoginPopupComponent}
     </>
   );
 }

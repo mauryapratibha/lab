@@ -1,26 +1,30 @@
-
 import React from "react";
-import Symptoms from "./Symtoms";     
-import SliderSection from "./SliderSection";
+import Symptoms from "./Symtoms";
 import Packages from "./Packages";
 import LabList from "./LabList";
-
+import OfferForYou from "../../component/HomePage/OfferForYou";
 export default function LabPage() {
   return (
-    <div className="container my-4">
-      <div className="mb-4">
+    <div className="mt-5">
+
+      {/* FULL WIDTH - SYMPTOMS */}
+      <div className="relative overflow-x-visible px-4">
         <Symptoms />
       </div>
-      <div className="mb-4">
-        <SliderSection />
-      </div>
-      
-      <div className="mb-4">
+
+      {/* FULL WIDTH - LAB LIST */}
+      <div className="relative overflow-x-visible px-4">
         <LabList />
       </div>
-        <div className="mb-4">
+       <div className="relative overflow-x-visible px-4">
+        <OfferForYou />
+      </div>
+
+      {/* ✅ FULL WIDTH - PACKAGES */}
+      <div className="relative overflow-x-visible px-4">
         <Packages />
       </div>
+
     </div>
   );
 }

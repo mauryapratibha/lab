@@ -49,33 +49,8 @@ export const insertFamilyMember = async (formData, userId) => {
   }
 };
 
-// ------------------ Update Family Member ------------------
-export const updateFamilyMember = async (formData) => {
-  try {
-    const payload = new FormData();
-    Object.keys(formData).forEach((key) => payload.append(key, formData[key]));
 
-    const res = await axios.post(`${CUSTOMER_BASE_URL}/FamilyMemberUpdate`, payload, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
 
-    return res.data;
-  } catch (err) {
-    console.error("🚨 Update Family Member Error:", err);
-    return { succeeded: false, message: "Network error" };
-  }
-};
-
-// ------------------ Delete Family Member ------------------
-export const deleteFamilyMember = async (id) => {
-  try {
-    const res = await axios.delete(`${CUSTOMER_BASE_URL}/DeleteFamilyMember/${id}`);
-    return res.data;
-  } catch (err) {
-    console.error("🚨 Delete Family Member Error:", err);
-    return { succeeded: false, message: "Network error" };
-  }
-};
 
 // ------------------ Get Family Members By UserId ------------------
 export const getFamilyMembersByUserId = async (userId) => {

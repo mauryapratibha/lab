@@ -1,72 +1,293 @@
-import React, { useEffect, useState } from "react";
-import GetCartDetails from "./GetTestDetails";
+import React, { useEffect, useState, useContext } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { setCart } from "../../Redux/CartSlice";
+
+import {
+  getCartByUserId,
+  updateCartOnServer,
+} from "../../services/Cart/CartPage";
+
 import PaymentMethod from "./PaymentMethod";
-import { getCartByUserId } from "../../services/Cart/CartPage";
+import Slots from "./Slots";
 
-import Slots from "./Slots"; // ✅ import Slots
+import { useLocationContext } from "../../context/LocationContext";
+import { UserContext } from "../../context/UserContext";
 
-export default function CartPageDrawer({ onClose }) {
-  const [cartItems, setCartItems] = useState([]);
+import LoginPopup from "../../component/common/LoginPopup";
+import { X } from "lucide-react";
+import { toast } from "react-toastify";
+
+import fallbackImg from "../assets/logo/appstore.png";
+import Address from "../../component/Profile/Address/Index";
+
+export default function CartDrawer({ onClose }) {
+  const dispatch = useDispatch();
+
+  const cartItems = useSelector(
+    (state) => state.cart.items || []
+  );
+
+  const [cartId, setCartId] = useState(0);
+  const [showPopup, setShowPopup] = useState(false);
+  const [showAddressList, setShowAddressList] = useState(false);
   const [totalAmount, setTotalAmount] = useState(0);
 
-  const userId = JSON.parse(localStorage.getItem("medarphaUser") || "{}")?.userId;
+  const { user } = useContext(UserContext);
+  const userId = user?.userId;
+
+  const {
+    address,
+    loading: locationLoading,
+    setAddress,
+  } = useLocationContext();
+
+  // ✅ SLOT CONDITION
+  const requiresSlot = cartItems.some(
+    (item) =>
+      Number(item.categoryId) === 2 ||
+      Number(item.categoryId) === 3
+  );
+
+  /* ================= ADDRESS ================= */
+
+  const handleSelectAddress = (selectedAddress) => {
+    setAddress(selectedAddress);
+    toast.success("Address selected successfully!");
+    setShowAddressList(false);
+  };
+
+  /* ================= FETCH CART ================= */
 
   useEffect(() => {
+    if (!userId) {
+      setShowPopup(true);
+      return;
+    }
+
+    setShowPopup(false);
+
     const fetchCart = async () => {
-      if (!userId) return;
+      try {
+        const response = await getCartByUserId(userId);
 
-      const items = await getCartByUserId(userId);
-      const safeItems = items || [];
-      setCartItems(safeItems);
+        const { cartId, items } = response || {};
 
-      const total = safeItems.reduce((sum, i) => sum + Number(i.totalPrice || 0), 0);
-      setTotalAmount(total);
+        setCartId(cartId || 0);
+        dispatch(setCart(items || []));
+      } catch (err) {
+        console.error("❌ FETCH CART ERROR:", err);
+      }
     };
 
     fetchCart();
-  }, [userId]);
+  }, [dispatch, userId, user]);
+
+  /* ================= TOTAL ================= */
+
+  useEffect(() => {
+    const total = cartItems.reduce(
+      (sum, i) =>
+        sum +
+        Number(i.TotalPrice || i.price * i.quantity || 0),
+      0
+    );
+
+    setTotalAmount(total);
+  }, [cartItems]);
+
+  /* ================= CLOSE ================= */
+
+  const handleClose = () => {
+    onClose && onClose();
+  };
+
+  /* ================= REMOVE ================= */
+
+  const handleRemove = async (item) => {
+    try {
+      const payload = {
+        userId,
+        productId: item.productId,
+        categoryId: item.categoryId,
+        totalQuantity: -1,
+        price: item.price,
+        discount: item.discount || 0,
+        coupon: "",
+      };
+
+      await updateCartOnServer(payload);
+
+      const { items } = await getCartByUserId(userId);
+
+      dispatch(setCart(items || []));
+    } catch (err) {
+      console.error("❌ REMOVE ERROR:", err);
+    }
+  };
+
+  /* ================= GROUP ITEMS ================= */
+
+  const testServices = cartItems.filter(
+    (i) => Number(i.categoryId) === 2
+  );
+
+  const packages = cartItems.filter(
+    (i) => Number(i.categoryId) === 3
+  );
+
+  const products = cartItems.filter(
+    (i) =>
+      Number(i.categoryId) === 1 ||
+      (!i.categoryId ||
+        (i.categoryId !== 2 && i.categoryId !== 3))
+  );
+
+  /* ================= ITEM UI ================= */
+
+  const renderItem = (item) => (
+    <div
+      key={`${item.productId}-${item.categoryId}`}
+      className="flex items-center gap-2 p-2 bg-white border rounded-lg shadow-sm mb-2"
+    >
+      <img
+        src={
+          item.image
+            ? item.image.startsWith("http")
+              ? item.image
+              : `https://www.online-tech.in/TestMasterImage/${item.image}`
+            : fallbackImg
+        }
+        className="w-12 h-12 rounded-md object-cover border"
+        alt="item"
+        onError={(e) => {
+          e.target.src = fallbackImg;
+        }}
+      />
+
+      <div className="flex-1 min-w-0">
+        <h6 className="text-xs font-semibold text-gray-800 truncate">
+          {item.name || "Item"}
+        </h6>
+
+        <div className="flex items-center gap-2 mt-1">
+          <span className="text-[11px] text-gray-500">
+            ₹{item.price}
+          </span>
+
+          <span className="text-xs font-bold text-green-600">
+            ₹{item.TotalPrice || item.price * item.quantity}
+          </span>
+        </div>
+      </div>
+
+      <button
+        onClick={() => handleRemove(item)}
+        className="text-[10px] px-2 py-1 bg-red-50 text-red-500 rounded-md"
+      >
+        Remove
+      </button>
+    </div>
+  );
+
+  const Section = ({ title, children }) => (
+    <div className="mb-5">
+      <h4 className="text-sm font-bold text-gray-700 mb-2 border-b pb-1">
+        {title}
+      </h4>
+      {children}
+    </div>
+  );
+
+  /* ================= UI ================= */
 
   return (
     <>
-      {/* Overlay */}
+      {/* OVERLAY */}
       <div
-        className="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"
-        style={{ zIndex: 1040 }}
-        onClick={onClose}
+        className="fixed inset-0 bg-black/30 z-40"
+        onClick={handleClose}
       />
 
-      {/* Drawer */}
+      {/* DRAWER */}
       <div
-        className="position-fixed top-0 end-0 bg-white shadow-lg p-4 overflow-auto"
-        style={{
-          width: "30vw",
-          maxWidth: "450px",
-          height: "100vh",
-          zIndex: 1051,
-          animation: "slideIn 0.4s ease forwards",
-        }}
+        onClick={(e) => e.stopPropagation()}
+        className="fixed right-0 top-0 w-[420px] h-full bg-white z-50 flex flex-col"
       >
-        <button
-          className="btn-close position-absolute top-0 end-0 m-3"
-          onClick={onClose}
-          style={{ zIndex: 2000 }}
-        />
+        {/* HEADER */}
+        <div className="p-4 border-b flex items-center justify-between">
+          <div>
+            <h6 className="text-lg font-semibold">Cart</h6>
 
-        {/* ✅ SLOTS COMPONENT */}
-        <div className="mb-4">
-          <Slots />
+            <p className="text-xs text-gray-500">
+              {locationLoading ? "Loading..." : address}
+            </p>
+          </div>
+
+          <button onClick={handleClose}>
+            <X size={18} />
+          </button>
         </div>
 
-        {/* CART DETAILS */}
-        <div className="mb-4">
-          <GetCartDetails cartItems={cartItems} />
-        </div>
+        {/* BODY */}
+        <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
 
-        {/* PAYMENT */}
-        <div className="mt-3">
-          <PaymentMethod totalAmount={totalAmount} totalDiscount={0} cartItems={cartItems} />
+          {requiresSlot && <Slots />}
+
+          {cartItems.length === 0 && (
+            <div className="text-center text-gray-400 mt-5">
+              Your cart is empty
+            </div>
+          )}
+
+          {products.length > 0 && (
+            <Section title="Products">
+              {products.map(renderItem)}
+            </Section>
+          )}
+
+          {testServices.length > 0 && (
+            <Section title="Lab Tests">
+              {testServices.map(renderItem)}
+            </Section>
+          )}
+
+          {packages.length > 0 && (
+            <Section title="Packages">
+              {packages.map(renderItem)}
+            </Section>
+          )}
+
+          {cartItems.length > 0 && (
+            <PaymentMethod
+              totalAmount={totalAmount}
+              cartItems={cartItems}
+              userId={userId}
+            />
+          )}
         </div>
       </div>
+
+      {/* ADDRESS MODAL */}
+      {showAddressList && (
+        <div className="fixed inset-0 z-[10000] bg-black/50 flex justify-center items-center">
+          <div className="bg-white w-[95%] md:w-[700px] rounded-xl p-4 max-h-[90vh] overflow-y-auto relative">
+            <button
+              onClick={() => setShowAddressList(false)}
+              className="absolute top-3 right-3"
+            >
+              <X size={18} />
+            </button>
+
+            <Address onSelectAddress={handleSelectAddress} />
+          </div>
+        </div>
+      )}
+
+      {/* LOGIN */}
+      <LoginPopup
+        isOpen={showPopup}
+        onClose={() => setShowPopup(false)}
+      />
     </>
   );
 }

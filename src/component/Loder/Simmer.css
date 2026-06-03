@@ -1,0 +1,29 @@
+.simmer-search {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 300px;
+}
+
+.magnifier {
+  border: 3px solid #ff4d6d;
+  border-radius: 50%;
+  position: relative;
+  animation: pulse 0.5s infinite ease-in-out; /* 1s → 0.5s */
+}
+
+.magnifier .handle {
+  width: 3px;
+  height: 20px;
+  background: #ff4d6d;
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  transform: rotate(45deg);
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.7; }
+}

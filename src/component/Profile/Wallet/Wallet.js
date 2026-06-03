@@ -5,17 +5,11 @@ import { FaWallet } from "react-icons/fa";
 import AddWallet from "./AddWallet";
 
 export default function Wallet() {
-  // 🔹 Safe user parse
   const storedUser = localStorage.getItem("medarphaUser");
   const user = storedUser ? JSON.parse(storedUser) : null;
 
-  // 🔹 Safe customerId extraction
   const customerId = Number(
-    user?.id ??
-    user?.userId ??
-    user?.UserId ??
-    user?.UserID ??
-    0
+    user?.id ?? user?.userId ?? user?.UserId ?? user?.UserID ?? 0
   );
 
   const [wallet, setWallet] = useState(null);
@@ -23,59 +17,47 @@ export default function Wallet() {
   const [error, setError] = useState("");
   const [showAddWallet, setShowAddWallet] = useState(false);
 
-  useEffect(() => {
+  // ✅ Fetch wallet function (can be called anytime to refresh data)
+  const fetchWalletData = async () => {
     if (!customerId || Number.isNaN(customerId)) {
       setError("No customer found. Please log in again.");
       setLoading(false);
       return;
     }
 
-    const fetchWallet = async () => {
-      try {
-        const data = await getWalletByCustomerId(customerId);
-        if (data) {
-          setWallet(data);
-          setError("");
-        } else {
-          setWallet(null);
-          setError("No wallet data found.");
-        }
-      } catch (err) {
-        console.error("Wallet Fetch Error:", err);
-        setError("Failed to fetch wallet data.");
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    try {
+      const data = await getWalletByCustomerId(customerId);
+      if (data) {
+        setWallet(data);
+        setError("");
+      } else {
+        setWallet(null);
+        setError("No wallet data found.");
       }
-    };
+    } catch (err) {
+      console.error("Wallet Fetch Error:", err);
+      setError("Failed to fetch wallet data.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchWallet();
+  // 🔹 Initial fetch
+  useEffect(() => {
+    fetchWalletData();
   }, [customerId]);
 
-  // 🔄 Loading
   if (loading) {
-    return (
-      <p className="text-center mt-4 text-muted">
-        Loading wallet...
-      </p>
-    );
+    return <p className="text-center mt-4 text-muted">Loading wallet...</p>;
   }
 
-  // ❌ Error
   if (error) {
-    return (
-      <p className="text-center mt-4 text-danger">
-        {error}
-      </p>
-    );
+    return <p className="text-center mt-4 text-danger">{error}</p>;
   }
 
-  // ❌ Wallet not found (extra safety)
   if (!wallet) {
-    return (
-      <p className="text-center mt-4 text-muted">
-        Wallet not available.
-      </p>
-    );
+    return <p className="text-center mt-4 text-muted">Wallet not available.</p>;
   }
 
   // ➕ Add Wallet Page
@@ -84,7 +66,11 @@ export default function Wallet() {
       <AddWallet
         wallet={wallet}
         customerId={customerId}
-        onBack={() => setShowAddWallet(false)}
+        // 🔄 onBack triggers wallet refresh
+        onBack={() => {
+          setShowAddWallet(false);
+          fetchWalletData(); // refresh wallet after closing AddWallet
+        }}
       />
     );
   }
@@ -112,9 +98,7 @@ export default function Wallet() {
       >
         <FaWallet size={50} className="text-danger mb-3" />
 
-        <h5 className="fw-bold mb-2 text-secondary">
-          Available Balance
-        </h5>
+        <h5 className="fw-bold mb-2 text-secondary">Available Balance</h5>
 
         <p className="fw-bolder fs-2 text-danger">
           ₹{Number(wallet.currentBalance).toLocaleString("en-IN")}

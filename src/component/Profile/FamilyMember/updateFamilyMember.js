@@ -1,163 +1,266 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
+import axios from "axios";
+import { updateFamilyMemberAPI } from "../../../services/Profile/FamilyMember/updateFamilyMember";
+import BloodGroupDropdown from "../../../services/Profile/FamilyMember/BloodGroupDropdown"; // ✅ import blood group dropdown
 
-const CUSTOMER_BASE_URL = "https://online-tech.in/api/Customer";
 const MASTER_BASE_URL = "https://online-tech.in/api/MasterAPI";
 
-export default function UpdateFamilyMember({ editData, userId, onCancel, onSuccess }) {
-  const [form, setForm] = useState({});
-  const [previewPhoto, setPreviewPhoto] = useState(null);
+export default function UpdateFamilyMember({ editData, onCancel, onSuccess }) {
+  const [loading, setLoading] = useState(false);
   const [relations, setRelations] = useState([]);
-  const [changedFields, setChangedFields] = useState({}); // Track only changed fields
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
+  const userId =
+    editData?.userId ||
+    JSON.parse(localStorage.getItem("medarphaUser") || "{}")?.id;
+
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    relationId: "",
+    age: "",
+    gender: "",
+    dateOfBirth: "",
+    heightCM: "",
+    weightKG: "",
+    bloodGroup: "", // ✅ blood group field
+    address: "",
+    isDefault: false,
+    uploadPhoto: null,
+  });
+
+  /* ================= RELATION LIST ================= */
   useEffect(() => {
-    const fetchRelations = async () => {
-      try {
-        const res = await axios.get(`${MASTER_BASE_URL}/GetAllRelations`);
-        setRelations(res.data || []);
-      } catch (err) {
-        console.error(err);
-        toast.error("Failed to fetch relations");
-      }
-    };
-    fetchRelations();
+    axios
+      .get(`${MASTER_BASE_URL}/GetAllRelations`)
+      .then((res) => setRelations(res.data || []))
+      .catch(() => toast.error("Relation load failed"));
   }, []);
 
+  /* ================= PREFILL DATA ================= */
   useEffect(() => {
-    if (editData) {
-      setForm({ ...editData, UploadPhoto: null });
-      setPreviewPhoto(editData.uploadPhoto ? `https://www.online-tech.in/uploads/${editData.uploadPhoto}` : null);
+    if (!editData) return;
+
+    setForm({
+      firstName: editData.firstName || "",
+      lastName: editData.lastName || "",
+      relationId: editData.relationId || "",
+      age: editData.age || "",
+      gender: editData.gender || "",
+      dateOfBirth: editData.dateOfBirth
+        ? editData.dateOfBirth.split("T")[0]
+        : "",
+      heightCM: editData.heightCM || "",
+      weightKG: editData.weightKG || "",
+      bloodGroup: editData.bloodGroup || "", // ✅ prefill blood group
+      address: editData.address || "",
+      isDefault: editData.isDefault || false,
+      uploadPhoto: null,
+    });
+
+    if (editData.uploadPhoto) {
+      setPreviewPhoto(`https://online-tech.in/uploads/${editData.uploadPhoto}`);
     }
   }, [editData]);
 
+  /* ================= HANDLE CHANGE ================= */
   const handleChange = (e) => {
     const { name, value, type, checked, files } = e.target;
-    let newValue;
 
-    if (type === "checkbox") newValue = checked;
-    else if (type === "file") newValue = files[0];
-    else newValue = value;
+    if (type === "file") {
+      setForm((prev) => ({ ...prev, uploadPhoto: files[0] }));
+      setPreviewPhoto(URL.createObjectURL(files[0]));
+    } else if (name === "dateOfBirth") {
+      // ✅ Calculate age automatically
+      const today = new Date();
+      const dob = new Date(value);
+      let age = today.getFullYear() - dob.getFullYear();
+      const monthDiff = today.getMonth() - dob.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+      }
 
-    setForm((prev) => ({ ...prev, [name]: newValue }));
-    setChangedFields((prev) => ({ ...prev, [name]: newValue }));
-
-    if (type === "file" && files[0]) setPreviewPhoto(URL.createObjectURL(files[0]));
+      setForm((prev) => ({
+        ...prev,
+        dateOfBirth: value,
+        age: age >= 0 ? age : "",
+      }));
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        [name]: type === "checkbox" ? checked : value,
+      }));
+    }
   };
 
+  /* ================= UPDATE ================= */
   const handleUpdate = async (e) => {
     e.preventDefault();
-    if (!editData?.id) return toast.error("Invalid member data");
 
-    const formData = new FormData();
-    formData.append("Id", editData.id);
-    formData.append("UserId", userId);
+    if (!editData?.id) return toast.error("Member ID missing");
+    if (!userId) return toast.error("User ID missing");
 
-    // Append only changed fields to prevent deleting existing data
-    Object.entries(changedFields).forEach(([key, val]) => {
-      if (val === "" || val === null || val === undefined) return;
+    const fd = new FormData();
 
-      if (key === "UploadPhoto" && val instanceof File) {
-        formData.append("UploadPhoto", val);
-      } else if (["Age", "RelationId", "HeightCM", "WeightKG"].includes(key)) {
-        formData.append(key, Number(val));
-      } else if (key === "IsDefault") {
-        formData.append(key, val ? true : false);
-      } else {
-        formData.append(key, val);
-      }
-    });
+    fd.append("Id", editData.id);
+    fd.append("UserId", userId);
+    fd.append("FirstName", form.firstName);
+    fd.append("LastName", form.lastName);
+    fd.append("RelationId", form.relationId);
+    fd.append("Age", form.age || 0);
+    fd.append("Gender", form.gender || "");
+    fd.append(
+      "DateOfBirth",
+      form.dateOfBirth ? `${form.dateOfBirth}T00:00:00` : ""
+    );
+    fd.append("HeightCM", form.heightCM || 0);
+    fd.append("WeightKG", form.weightKG || 0);
+    fd.append("BloodGroup", form.bloodGroup || "");
+    fd.append("Address", form.address || "");
+    fd.append("IsDefault", form.isDefault);
 
-    // Preserve existing photo if user did not upload a new one
-    if (!changedFields.UploadPhoto && editData.uploadPhoto) {
-      formData.append("ExistingPhoto", editData.uploadPhoto);
+    if (form.uploadPhoto) {
+      fd.append("UploadPhoto", form.uploadPhoto);
     }
 
     try {
-      const res = await axios.post(`${CUSTOMER_BASE_URL}/FamilyMemberUpdate`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      setLoading(true);
+      const res = await updateFamilyMemberAPI(fd);
 
       if (res.data?.succeeded) {
-        toast.success("Family Member Updated Successfully");
-        onSuccess?.();
+        toast.success("Family member updated");
+        onSuccess();
       } else {
         toast.error(res.data?.message || "Update failed");
       }
     } catch (err) {
-      console.error(err);
-      toast.error("Update error");
+      console.error("🚨 API ERROR:", err.response || err);
+      toast.error("Update failed (check console)");
+    } finally {
+      setLoading(false);
     }
   };
 
+  /* ================= UI ================= */
   return (
-    <form onSubmit={handleUpdate} className="p-4 mt-3">
-      <div className="row g-3">
+    <div className="border p-4 rounded mt-3">
+      <h5 className="mb-3">✏️ Update Family Member</h5>
+
+      <form onSubmit={handleUpdate} className="row g-3">
         <div className="col-md-6">
           <label>First Name *</label>
-          <input type="text" name="FirstName" className="form-control" value={form.FirstName || ""} onChange={handleChange} required />
+          <input
+            className="form-control"
+            name="firstName"
+            value={form.firstName}
+            onChange={handleChange}
+            required
+          />
         </div>
+
         <div className="col-md-6">
           <label>Last Name</label>
-          <input type="text" name="LastName" className="form-control" value={form.LastName || ""} onChange={handleChange} />
+          <input
+            className="form-control"
+            name="lastName"
+            value={form.lastName}
+            onChange={handleChange}
+          />
         </div>
+
         <div className="col-md-6">
           <label>Relation *</label>
-          <select name="RelationId" className="form-control" value={form.RelationId || ""} onChange={handleChange} required>
-            <option value="">Select Relation</option>
+          <select
+            className="form-control"
+            name="relationId"
+            value={form.relationId}
+            onChange={handleChange}
+            required
+          >
+            <option value="">Select</option>
             {relations.map((r) => (
-              <option key={r.id} value={r.id}>{r.relationName}</option>
+              <option key={r.id} value={r.id}>
+                {r.relationName}
+              </option>
             ))}
           </select>
         </div>
+
         <div className="col-md-6">
           <label>Age</label>
-          <input type="number" name="Age" className="form-control" value={form.Age || ""} onChange={handleChange} />
+          <input
+            type="number"
+            className="form-control"
+            name="age"
+            value={form.age}
+            readOnly // ✅ Age now auto-fills from DOB
+          />
         </div>
+
         <div className="col-md-6">
           <label>Gender</label>
-          <select name="Gender" className="form-control" value={form.Gender || ""} onChange={handleChange}>
+          <select
+            className="form-control"
+            name="gender"
+            value={form.gender}
+            onChange={handleChange}
+          >
             <option value="">Select Gender</option>
             <option value="Male">Male</option>
             <option value="Female">Female</option>
+            <option value="Other">Other</option>
           </select>
         </div>
+
         <div className="col-md-6">
-          <label>Date of Birth</label>
-          <input type="date" name="DateOfBirth" className="form-control" value={form.DateOfBirth ? form.DateOfBirth.split("T")[0] : ""} onChange={handleChange} />
+          <label>DOB</label>
+          <input
+            type="date"
+            className="form-control"
+            name="dateOfBirth"
+            value={form.dateOfBirth}
+            onChange={handleChange}
+          />
         </div>
-        <div className="col-md-6">
-          <label>Height CM</label>
-          <input type="number" name="HeightCM" className="form-control" value={form.HeightCM || ""} onChange={handleChange} />
-        </div>
-        <div className="col-md-6">
-          <label>Weight KG</label>
-          <input type="number" name="WeightKG" className="form-control" value={form.WeightKG || ""} onChange={handleChange} />
-        </div>
+
+        {/* ✅ Blood Group */}
         <div className="col-md-6">
           <label>Blood Group</label>
-          <input type="text" name="BloodGroup" className="form-control" value={form.BloodGroup || ""} onChange={handleChange} />
+          <BloodGroupDropdown
+            value={form.bloodGroup}
+            onChange={handleChange}
+          />
         </div>
-        <div className="col-md-12">
-          <label>Address</label>
-          <input type="text" name="Address" className="form-control" value={form.Address || ""} onChange={handleChange} />
+
+        <div className="col-md-6">
+          <label>Photo</label>
+          <input type="file" className="form-control" onChange={handleChange} />
+          {previewPhoto && (
+            <img src={previewPhoto} alt="preview" width={100} className="mt-2" />
+          )}
         </div>
-        <div className="col-md-12">
-          <label>Upload Photo</label>
-          <input type="file" className="form-control" name="UploadPhoto" onChange={handleChange} />
-          {previewPhoto && <img src={previewPhoto} alt="preview" style={{ width: 100, height: 100, objectFit: "cover" }} className="mt-2 rounded" />}
+
+        <div className="col-md-6 d-flex align-items-center">
+          <input
+            type="checkbox"
+            className="me-2"
+            name="isDefault"
+            checked={form.isDefault}
+            onChange={handleChange}
+          />
+          Set as default
         </div>
-        <div className="col-md-12">
-          <label className="form-check-label">
-            <input type="checkbox" name="IsDefault" checked={form.IsDefault || false} onChange={handleChange} className="form-check-input me-2" />
-            Set as Default
-          </label>
+
+        <div className="col-12 text-end">
+          <button type="button" className="btn btn-secondary me-2" onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="btn btn-danger" disabled={loading}>
+            {loading ? "Updating..." : "Update"}
+          </button>
         </div>
-      </div>
-      <div className="mt-3 text-end">
-        <button type="button" onClick={onCancel} className="btn btn-secondary me-2">Cancel</button>
-        <button type="submit" className="btn btn-danger">Update Member</button>
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }

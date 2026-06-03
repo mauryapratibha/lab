@@ -1,11 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import "bootstrap/dist/css/bootstrap.min.css";
-import { useCart } from "../../context/CartContext";
-import { FaStar } from "react-icons/fa";
+import { useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
+
+import { useCartActions } from "../../hooks/useCartActions";
 
 import { fetchMedicinesByStore } from "../../services/Medicine/GetMedicineByStore";
 import { fetchMedicineStoresData } from "../../services/Medicine/MedicineStore";
+
+import MedicineDetails from "./MedicineDetails";
+
+// ✅ SWIPER
+import { Swiper, SwiperSlide } from "swiper/react";
+import "swiper/css";
 
 export default function GetMedicineByStore() {
   const { companyId } = useParams();
@@ -16,163 +22,263 @@ export default function GetMedicineByStore() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const { addToCart } = useCart();
+  const [selectedMedicineId, setSelectedMedicineId] = useState(null);
 
+  const reduxCart = useSelector((state) => state.cart.items);
+
+  // ================= CART HOOK =================
+  const { addWithReplaceCheck, removeItem } = useCartActions();
+
+  // ================= CART QTY =================
+  const getCartQty = (id) => {
+    return (
+      reduxCart.find(
+        (i) =>
+          Number(i.productId) === Number(id) &&
+          Number(i.categoryId) === 1
+      )?.quantity || 0
+    );
+  };
+
+  // ================= STORE =================
   useEffect(() => {
-    if (!storeId) {
-      setError("Store ID not found");
-      setLoading(false);
-      return;
-    }
+    if (!storeId) return;
 
-    const loadData = async () => {
+    const loadStore = async () => {
       try {
         const stores = await fetchMedicineStoresData();
-        const selectedStore = stores.find((s) => Number(s.id) === storeId);
-        setStore(selectedStore || null);
+        const selected = stores.find((s) => Number(s.id) === storeId);
+        setStore(selected || null);
+      } catch (err) {
+        console.log("STORE ERROR:", err);
+        setError("Failed to load store");
+      }
+    };
 
-        const data = await fetchMedicinesByStore(storeId);
+    loadStore();
+  }, [storeId]);
+
+  // ================= MEDICINES =================
+  useEffect(() => {
+    const loadMedicines = async () => {
+      try {
+        setLoading(true);
+
+        const data = await fetchMedicinesByStore(storeId, 1, 10);
+
+        console.log("🧪 MEDICINES API:", data);
+
         setMedicines(Array.isArray(data) ? data : []);
-      } catch {
-        setError("Failed to load data.");
+      } catch (err) {
+        console.log("MEDICINE ERROR:", err);
+        setError("Failed to load medicines");
       } finally {
         setLoading(false);
       }
     };
 
-    loadData();
+    if (storeId) loadMedicines();
   }, [storeId]);
 
-  if (loading)
-    return (
-      <div className="text-center my-5">
-        <div className="spinner-border text-danger" />
-      </div>
-    );
+  // ================= ADD =================
+  const handleAdd = (med) => {
+    const item = {
+      productId: med?.id,
+      categoryId: 1,
+      name: med?.product,
+      price: Number(med?.salePrice || 0),
+      discount: Number(med?.discount || 0),
+      storeId: storeId,
+    };
 
-  if (error)
+    console.log("➕ ADD TO CART:", item);
+
+    if (!item.productId) {
+      console.error("❌ productId missing", med);
+      return;
+    }
+
+    addWithReplaceCheck(item);
+  };
+
+  // ================= REMOVE =================
+  const handleRemove = (med) => {
+    const item = {
+      productId: med?.id,
+      categoryId: 1,
+      name: med?.product,
+      price: Number(med?.salePrice || 0),
+      discount: Number(med?.discount || 0),
+      storeId: storeId,
+    };
+
+    console.log("➖ REMOVE FROM CART:", item);
+
+    removeItem(item);
+  };
+
+  // ================= LOADING =================
+  if (loading) {
     return (
-      <div className="alert alert-danger text-center fw-semibold mt-4">
-        {error}
+      <div className="flex justify-center py-20">
+        <div className="w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
+  }
+
+  // ================= ERROR =================
+  if (error) {
+    return <div className="text-center text-red-500 mt-5">{error}</div>;
+  }
 
   return (
-    <div className="container py-4">
-      <div className="row g-4 mb-5 align-items-start">
-        <div className="col-lg-5">
-          <div className="border rounded shadow-sm p-3 bg-white text-center mb-3">
-            <img
-              src={store?.image || "https://placehold.co/400x350"}
-              alt={store?.name}
-              className="img-fluid rounded"
-              style={{ width: "100%", height: "350px", objectFit: "contain" }}
-            />
-          </div>
-          <div className="d-flex gap-2 justify-content-center flex-wrap">
-            {[1, 2, 3, 4].map((i) => (
-              <img
-                key={i}
-                src={store?.image || "https://placehold.co/70x70"}
-                className="rounded border"
-                style={{
-                  width: "70px",
-                  height: "70px",
-                  cursor: "pointer",
-                  objectFit: "contain",
-                }}
-              />
-            ))}
-          </div>
-        </div>
+    <div className="w-full bg-gray-50 min-h-screen pb-20">
 
-        <div className="col-lg-7">
-          <h2 className="fw-bold mb-2">{store?.name || "Medical Store"}</h2>
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <span className="badge bg-success px-2 py-1">
-              4.2 <FaStar size={12} />
-            </span>
-            <span className="text-primary small">2,100 Ratings | 1,800 Reviews</span>
-          </div>
-          <p className="text-muted mb-3">{store?.address || "Store Address"}</p>
+      {/* STORE HEADER */}
+      <div className="bg-white p-4 shadow-md rounded-xl mx-3 flex gap-4 items-center mt-5">
 
-          <h4 className="text-danger fw-bold mb-2">Starting at ₹{medicines[0]?.salePrice ?? 199}</h4>
-          <div className="text-muted mb-3 small">Inclusive of all taxes</div>
+        <img
+          src={
+            store?.image ||
+            "https://online-tech.in/images/Companymedicine/d3ff1210-db9a-48ad-ad4f-74b568656d3f.png"
+          }
+          alt="store"
+          className="h-[110px] w-[140px] object-contain rounded-lg border bg-gray-50"
+          onError={(e) => {
+            e.target.src =
+              "https://online-tech.in/images/Companymedicine/d3ff1210-db9a-48ad-ad4f-74b568656d3f.png";
+          }}
+        />
 
-          <div className="d-flex gap-2 mb-4 flex-wrap">
-            <button className="btn btn-warning fw-semibold px-4 shadow-sm">Add to Cart</button>
-            <button className="btn btn-danger fw-semibold px-4 shadow-sm">Buy Now</button>
-          </div>
+        <div className="flex-1">
+          <h2 className="text-xl font-bold">
+            {store?.name || "Medical Store"}
+          </h2>
 
-          <ul className="list-unstyled text-muted small">
-            <li>✔ Certified Medical Store</li>
-            <li>✔ Free Home Delivery</li>
-            <li>✔ 24x7 Customer Support</li>
-          </ul>
+          <p className="text-sm text-gray-500 mt-1">
+            {store?.address}
+          </p>
         </div>
       </div>
 
-      {/* ================= AVAILABLE MEDICINES ================= */}
-      <h4 className="fw-bold text-danger text-center mb-4">Available Medicines</h4>
-      <div className="row g-4">
-        {medicines.map((med) => (
-          <div key={med.id} className="col-6 col-md-4 col-lg-3">
-            <div
-              className="card border-0 shadow-sm h-100 text-center position-relative overflow-hidden"
-              style={{ borderRadius: "12px", cursor: "pointer", transition: "transform 0.3s" }}
-            >
-              {/* IMAGE */}
-              <Link to={`/medicinedetails/${med.id}`} className="p-2 d-block">
-                <img
-                  src={med.image || "https://placehold.co/300x200"}
-                  alt={med.product}
-                  className="img-fluid rounded"
-                  style={{ height: "160px", objectFit: "contain", transition: "transform 0.3s" }}
-                  onMouseOver={(e) => (e.currentTarget.style.transform = "scale(1.05)")}
-                  onMouseOut={(e) => (e.currentTarget.style.transform = "scale(1)")}
-                />
-              </Link>
+      {/* TITLE */}
+      <div className="p-3 mt-5">
+        <h4 className="text-center text-2xl font-bold mb-6 text-red-600">
+          Available Medicines
+        </h4>
 
-              <div className="card-body p-3">
-                <h6 className="fw-semibold mb-1" style={{ fontSize: "14px", minHeight: "40px" }}>
-                  {med.product}
-                </h6>
-                <div className="d-flex justify-content-center align-items-center mb-2">
-                  {[...Array(5)].map((_, i) => (
-                    <FaStar
-                      key={i}
-                      size={12}
-                      color={i < 4 ? "#ffc107" : "#e4e5e9"}
+        {medicines.length === 0 && (
+          <div className="text-center text-gray-500">
+            ❌ No medicines found
+          </div>
+        )}
+
+        {/* SWIPER */}
+        <Swiper
+          spaceBetween={10}
+          slidesPerView={2}
+          breakpoints={{
+            640: { slidesPerView: 3 },
+            1024: { slidesPerView: 5 },
+          }}
+        >
+          {medicines.map((med) => {
+            const qty = getCartQty(med.id);
+
+            const mrp = Number(med.mrpPrice) || 0;
+            const price = Number(med.salePrice) || 0;
+
+            return (
+              <SwiperSlide key={med.id}>
+                <div className="bg-white border rounded-md shadow-sm p-2">
+
+                  {/* IMAGE */}
+                  <div
+                    onClick={() => setSelectedMedicineId(med.id)}
+                    className="h-[70px] flex items-center justify-center bg-gray-50 rounded-md cursor-pointer"
+                  >
+                    <img
+                      src={
+                        med?.image
+                          ? `https://online-tech.in/images/Companymedicine/${med.image}`
+                          : "https://online-tech.in/images/Companymedicine/d3ff1210-db9a-48ad-ad4f-74b568656d3f.png"
+                      }
+                      alt={med.product}
+                      className="max-h-full object-contain"
+                      onError={(e) => {
+                        e.target.src =
+                          "https://online-tech.in/images/Companymedicine/d3ff1210-db9a-48ad-ad4f-74b568656d3f.png";
+                      }}
                     />
-                  ))}
-                  <small className="text-muted ms-2">2100 Reviews</small>
+                  </div>
+
+                  {/* NAME */}
+                  <p className="text-xs text-center mt-1 line-clamp-2 min-h-[30px]">
+                    {med.product}
+                  </p>
+
+                  {/* PRICE + CART */}
+                  <div className="flex justify-between items-center mt-2">
+
+                    <div>
+                      <span className="text-sm font-bold text-green-600">
+                        ₹{price}
+                      </span>
+
+                      {mrp > price && (
+                        <div className="text-[10px] line-through text-gray-400">
+                          ₹{mrp}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* CART BUTTON */}
+                    {qty === 0 ? (
+                      <button
+                        onClick={() => handleAdd(med)}
+                        className="px-2 py-1 text-[11px] bg-blue-100 text-blue-600 border rounded"
+                      >
+                        Add
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+
+                        <button
+                          onClick={() => handleRemove(med)}
+                          className="w-6 h-6 rounded bg-red-100 text-red-600"
+                        >
+                          -
+                        </button>
+
+                        <span className="text-sm font-semibold">
+                          {qty}
+                        </span>
+
+                        <button
+                          onClick={() => handleAdd(med)}
+                          className="w-6 h-6 rounded bg-green-100 text-green-600"
+                        >
+                          +
+                        </button>
+
+                      </div>
+                    )}
+
+                  </div>
                 </div>
-                <div className="fw-bold fs-6 text-dark mb-2">
-                  ₹{med.salePrice}
-                  {med.mrpPrice && (
-                    <small className="text-muted text-decoration-line-through ms-2">
-                      ₹{med.mrpPrice}
-                    </small>
-                  )}
-                </div>
-                <button
-                  className="btn btn-danger w-100 fw-semibold rounded"
-                  onClick={() =>
-                    addToCart({
-                      medicineId: med.id,
-                      medicineName: med.product,
-                      medicinePrice: med.salePrice,
-                      labId: storeId,
-                    })
-                  }
-                >
-                  Add
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
+              </SwiperSlide>
+            );
+          })}
+        </Swiper>
       </div>
+
+      {/* DRAWER */}
+      {selectedMedicineId && (
+        <MedicineDetails
+          id={selectedMedicineId}
+          onClose={() => setSelectedMedicineId(null)}
+        />
+      )}
     </div>
   );
 }

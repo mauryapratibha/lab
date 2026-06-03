@@ -1,135 +1,465 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+// src/context/CartContext.js
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+} from "react";
+
 import axios from "axios";
+
 import { toast } from "react-toastify";
+
+import {
+  useDispatch,
+  useSelector,
+} from "react-redux";
+
+import {
+  addItem,
+  removeItem,
+  setCart,
+} from "../Redux/CartSlice";
+
+import {
+  getCartByUserId,
+} from "../services/Cart/CartPage";
 
 const CartContext = createContext();
 
-export const CartProvider = ({ children }) => {
-  const [cart, setCart] = useState([]);
+const CART_API =
+  "https://online-tech.in/api/MasterAPI/AddToCart";
 
-  /* ================= LOAD FROM STORAGE ================= */
-  useEffect(() => {
-    const savedCart = localStorage.getItem("cart");
-    if (savedCart) setCart(JSON.parse(savedCart));
-  }, []);
+const DELETE_CART_API =
+  "https://online-tech.in/api/MasterAPI/DeleteCart";
 
-  /* ================= SAVE TO STORAGE ================= */
+export const CartProvider = ({
+  children,
+}) => {
+
+  const dispatch = useDispatch();
+
+  const cart = useSelector(
+    (state) => state.cart.items || []
+  );
+
+  // ✅ USER GET
+  const user = JSON.parse(
+    localStorage.getItem("medarphaUser") || "{}"
+  );
+
+  /* =========================================================
+     ✅ AUTO LOAD CART AFTER LOGIN
+  ========================================================= */
+
   useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(cart));
+
+    const loadCart = async () => {
+
+      // ✅ USER NOT LOGIN
+      if (!user?.userId) {
+
+        console.log("❌ USER NOT FOUND");
+
+        dispatch(setCart([]));
+
+        return;
+      }
+
+      try {
+
+        console.log("👤 LOGIN USER:", user);
+
+        console.log("🆔 USER ID:", user.userId);
+
+        const { cartId, items } =
+          await getCartByUserId(user.userId);
+
+        console.log(
+          "🛒 AUTO LOAD CART:",
+          items
+        );
+
+        if (cartId) {
+
+          localStorage.setItem(
+            "cartId",
+            cartId
+          );
+        }
+
+        dispatch(setCart(items || []));
+
+      } catch (err) {
+
+        console.error(
+          "❌ Error loading cart:",
+          err
+        );
+      }
+    };
+
+    loadCart();
+
+  }, [dispatch, user?.userId]);
+
+  /* =========================================================
+     ✅ SAVE CART LOCAL STORAGE
+  ========================================================= */
+
+  useEffect(() => {
+
+    const timer = setTimeout(() => {
+
+      localStorage.setItem(
+        "cart",
+        JSON.stringify(cart)
+      );
+
+    }, 200);
+
+    return () => clearTimeout(timer);
+
   }, [cart]);
 
-  /* ================= ADD TO CART ================= */
-  const addToCart = async (product) => {
-    if (!product) {
-      toast.error("Invalid product");
-      return;
-    }
+  /* =========================================================
+     ✅ DELETE FULL CART
+  ========================================================= */
 
-    const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
+  const deleteCartOnServer = async (
+    cartId
+  ) => {
+
+    if (
+      !cartId ||
+      cartId === "0"
+    )
+      return;
+
+    try {
+
+      const resp = await axios.post(
+        DELETE_CART_API,
+        {
+          cardId: Number(cartId),
+        }
+      );
+
+      if (resp?.data?.succeeded)
+        return resp.data;
+
+      else
+        throw new Error(
+          resp?.data?.message ||
+            "Failed to delete cart on server"
+        );
+
+    } catch (err) {
+
+      console.error(
+        "Delete cart API error:",
+        err.response?.data ||
+          err.message
+      );
+
+      throw err;
+    }
+  };
+
+  /* =========================================================
+     ✅ ADD TO CART
+  ========================================================= */
+
+  const addToCart = async (
+    product
+  ) => {
+
     if (!user?.userId) {
-      toast.error("Please login first");
+
+      toast.error(
+        "Please login first"
+      );
+
       return;
     }
 
-    addProductToCart(product);
-  };
+    // ✅ PRICE CALCULATION
 
-  /* ================= CATEGORY DETECTION ================= */
-  const getCategoryId = (product) => {
-    if (product.testID) return 1;       //  Lab Test
-    if (product.medicineId) return 2;   // Medicine
-    if (product.packageId) return 3;    //  Package
-    return 1;
-  };
-
-  /* ================= ADD PRODUCT HELPER ================= */
-  const addProductToCart = async (product) => {
-    const categoryId = getCategoryId(product);
-
-    const productId =
-      product.testID || product.medicineId || product.packageId;
-
-    const price = Number(
-      product.testPrice ||
-      product.medicinePrice ||
-      product.packagePrice
+    const originalPrice = Number(
+      product.TestPrice ??
+        product.testPrice ??
+        product.packagePrice ??
+        0
     );
 
-    const storeId = Number(product.labId);
+    const price = Number(
+      product.SellingPrice ??
+        product.price ??
+        originalPrice
+    );
 
-    const exists = cart.find((item) => item.productId === productId);
+    const discount =
+      originalPrice - price;
 
-    let updatedCart;
+    // ✅ PAYLOAD
 
-    if (exists) {
-      updatedCart = cart.map((item) =>
-        item.productId === productId
-          ? {
-              ...item,
-              quantity: item.quantity + 1,
-              TotalPrice: (item.quantity + 1) * price,
-            }
-          : item
-      );
-    } else {
-      updatedCart = [
-        ...cart,
-        {
-          productId,
-          categoryId,
-          name:
-            product.testName ||
-            product.medicineName ||
-            product.packageName,
-          quantity: 1,
-          price,
-          TotalPrice: price,
-          labId: storeId, // only for reference
-        },
-      ];
-    }
+    const payload = {
+      userId: user.userId,
 
-    setCart(updatedCart);
-    toast.success("Added to cart");
+      productId:
+        product.productId ??
+        product.TestID,
 
-    /* ================= API SYNC ================= */
+      categoryId:
+        product.categoryId ?? 2,
+
+      totalQuantity: 1,
+
+      price,
+
+      discount,
+
+      originalPrice,
+
+      coupon: "",
+
+      storeId:
+        product.labId ??
+        product.storeId,
+
+      ItemName:
+        product.name ??
+        product.TestName ??
+        product.packageName ??
+        "",
+    };
+
     try {
-      const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
 
-      await axios.post("https://online-tech.in/api/MasterAPI/AddToCart", {
-        userId: user?.userId,
-        productId,
-        categoryId,
-        totalQuantity: 1,
-        price,
-        discount: 0,
-        coupon: "",
-        storeId,
-      });
+      console.log(
+        "🟢 addToCart payload:",
+        payload
+      );
+
+      const resp = await axios.post(
+        CART_API,
+        payload
+      );
+
+      if (
+        resp?.data?.succeeded ||
+        resp?.status === 200
+      ) {
+
+        dispatch(
+          addItem({
+            productId:
+              payload.productId,
+
+            categoryId:
+              payload.categoryId,
+
+            name:
+              payload.ItemName,
+
+            price:
+              payload.price,
+
+            discount:
+              payload.discount,
+
+            quantity: 1,
+
+            storeId:
+              payload.storeId,
+
+            originalPrice:
+              payload.originalPrice,
+          })
+        );
+
+        // ✅ AUTO REFRESH CART
+        const {
+          cartId,
+          items,
+        } =
+          await getCartByUserId(
+            user.userId
+          );
+
+        console.log(
+          "🛒 UPDATED CART:",
+          items
+        );
+
+        dispatch(
+          setCart(items || [])
+        );
+
+        if (cartId) {
+
+          localStorage.setItem(
+            "cartId",
+            cartId
+          );
+        }
+
+        toast.success(
+          "Item added to cart ✅"
+        );
+
+      } else {
+
+        toast.error(
+          "Failed to add item to server cart"
+        );
+      }
+
     } catch (err) {
-      console.error("API SYNC ERROR:", err);
+
+      console.error(
+        "❌ Add to cart error:",
+        err.response?.data ||
+          err.message
+      );
+
+      toast.error(
+        "Server error while adding item"
+      );
     }
   };
 
-  /* ================= TOTALS ================= */
-  const totalItems = cart.reduce((sum, i) => sum + i.quantity, 0);
-  const totalAmount = cart.reduce(
-    (sum, i) => sum + Number(i.TotalPrice || 0),
+  /* =========================================================
+     ✅ REMOVE FROM CART
+  ========================================================= */
+
+  const removeFromCart = async (
+    product
+  ) => {
+
+    const productId =
+      product.TestID ??
+      product.productId ??
+      product.packageId ??
+      product.id;
+
+    const categoryId =
+      product.categoryId ?? 2;
+
+    const payload = {
+
+      userId: user.userId,
+
+      productId,
+
+      categoryId,
+
+      totalQuantity: -1,
+    };
+
+    console.log(
+      "REMOVE PAYLOAD:",
+      payload
+    );
+
+    try {
+
+      const resp = await axios.post(
+        CART_API,
+        payload
+      );
+
+      if (
+        resp?.data?.succeeded ||
+        resp?.status === 200
+      ) {
+
+        dispatch(
+          removeItem({
+            productId,
+            categoryId,
+          })
+        );
+
+        // ✅ REFRESH CART
+        const { items } =
+          await getCartByUserId(
+            user.userId
+          );
+
+        console.log(
+          "🛒 AFTER REMOVE:",
+          items
+        );
+
+        dispatch(
+          setCart(items || [])
+        );
+
+        toast.info(
+          "Item removed ❌"
+        );
+      }
+
+    } catch (err) {
+
+      console.error(err);
+    }
+  };
+
+  /* =========================================================
+     ✅ TOTALS
+  ========================================================= */
+
+  const totalItems = cart.reduce(
+    (sum, i) =>
+      sum + i.quantity,
     0
+  );
+
+  const totalAmount = cart.reduce(
+    (sum, i) =>
+      sum + i.price * i.quantity,
+    0
+  );
+
+  /* =========================================================
+     ✅ CONTEXT VALUE
+  ========================================================= */
+
+  const contextValue = useMemo(
+    () => ({
+      cart,
+
+      addToCart,
+
+      removeFromCart,
+
+      setCart,
+
+      totalItems,
+
+      totalAmount,
+
+      deleteCartOnServer,
+    }),
+
+    [
+      cart,
+      totalItems,
+      totalAmount,
+    ]
   );
 
   return (
     <CartContext.Provider
-      value={{
-        cart,
-        addToCart,
-        totalItems,
-        totalAmount,
-      }}
+      value={contextValue}
     >
       {children}
     </CartContext.Provider>
   );
 };
 
-export const useCart = () => useContext(CartContext);
+export const useCart = () =>
+  useContext(CartContext);

@@ -1,201 +1,399 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { useParams } from "react-router-dom";
+import { useParams, useLocation } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
-import { FaHeart, FaRegHeart, FaMapMarkerAlt, FaStar } from "react-icons/fa";
-import { toast } from "react-toastify";
+import { useLocationContext } from "../../context/LocationContext";
+
+import { FaMapMarkerAlt } from "react-icons/fa";
+import { Search } from "lucide-react"; // ✅ ADDED
+
+import {
+  fetchLabDetails,
+  fetchLabTests,
+  fetchPackages,
+} from "../../services/LabTestApi/LabDetails";
+
+import { useCartActions } from "../../hooks/useCartActions";
+
+import PackagesSection from "./PackagesSection";
 import TestDetails from "./TestDetails";
-import "bootstrap/dist/css/bootstrap.min.css";
-
-import { fetchLabTests } from "../../services/LabTestApi/LabDetails";
-import { fetchLabsData } from "../../services/LabTestApi/LabList";
-import { fetchWishlistByCustomer, addWishlistItem } from "../../services/LabTestApi/Wishlist/AddWishlist";
-
-const API_BASE = process.env.REACT_APP_API_URL?.replace(/api\/?$/, "");
 
 export default function LabDetails() {
   const { id } = useParams();
   const labId = Number(id);
-  const { addToCart } = useCart();
 
-  const [lab, setLab] = useState({});
+  const location = useLocation();
+  const stateLab = location.state?.lab;
+
+  const from = (location.state?.from || "")
+    .toString()
+    .trim()
+    .toLowerCase();
+
+  const { cart = [] } = useCart();
+  const { coords } = useLocationContext();
+
+  const {
+    addWithReplaceCheck,
+    removeItem,
+    LoginPopupComponent,
+  } = useCartActions();
+
+  const [lab, setLab] = useState(null);
   const [tests, setTests] = useState([]);
-  const [wishlist, setWishlist] = useState([]);
+  const [packages, setPackages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [distance, setDistance] = useState(null);
   const [selectedTestId, setSelectedTestId] = useState(null);
 
-  useEffect(() => {
-    const loadLabData = async () => {
-      try {
-        const labs = await fetchLabsData();
-        const selectedLab = labs.find((l) => l.id === labId) || {};
-        setLab(selectedLab);
+  // ✅ PAGINATION STATE
+  const [currentPage, setCurrentPage] = useState(1);
+  const testsPerPage = 10;
 
-        const res = await fetchLabTests(labId);
-        setTests(res || []);
-      } catch {
-        toast.error("Failed to load lab data");
-      }
-    };
-    loadLabData();
-  }, [labId]);
+  // ✅ NEW SEARCH STATE
+  const [testSearch, setTestSearch] = useState("");
 
-  useEffect(() => {
-    const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
-    if (!user?.userId) return;
-    fetchWishlistByCustomer(user.userId)
-      .then((d) => setWishlist(d.map((i) => i.productId)))
-      .catch(() => {});
-  }, []);
+  // ---------------- DISTANCE FUNCTION ----------------
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const toRad = (v) => (v * Math.PI) / 180;
+    const R = 6371;
 
-  const addToWishlist = async (test) => {
-    const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
-    if (!user?.userId) return toast.error("Please login first!");
-    if (wishlist.includes(test.testID)) return toast.info("Already in wishlist ❤️");
-    try {
-      await addWishlistItem(user.userId, test.testID);
-      setWishlist((prev) => [...prev, test.testID]);
-      toast.success("Added to wishlist ❤️");
-    } catch {
-      toast.error("Failed to add!");
-    }
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) ** 2;
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return Number((R * c).toFixed(2));
   };
 
+  // ---------------- API LOAD ----------------
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true);
+
+        const labData = await fetchLabDetails(labId);
+        setLab(labData || stateLab);
+
+        const t = await fetchLabTests({ labId });
+        setTests(t || []);
+
+        const p = await fetchPackages(labId);
+        setPackages(p);
+      } catch (e) {
+        console.log("❌ API ERROR:", e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
+  }, [labId]);
+
+  // ---------------- DISTANCE FIX ----------------
+  useEffect(() => {
+    if (!lab || !coords) return;
+
+    const lat = Number(lab?.latitude);
+    const lng = Number(lab?.longitude || lab?.longnitude || lab?.lng);
+
+    const userLat = Number(coords?.lat);
+    const userLng = Number(coords?.lng);
+
+    if (
+      !isNaN(userLat) &&
+      !isNaN(userLng) &&
+      !isNaN(lat) &&
+      !isNaN(lng)
+    ) {
+      const dist = calculateDistance(userLat, userLng, lat, lng);
+      setDistance(dist);
+    } else {
+      setDistance(null);
+    }
+  }, [lab, coords]);
+
+  // ✅ SEARCH FILTER
+  const filteredTests = tests.filter((t) =>
+    t?.testName?.toLowerCase().includes(testSearch.toLowerCase())
+  );
+
+  // ✅ PAGINATION WITH FILTER
+  const totalPages = Math.ceil(filteredTests.length / testsPerPage);
+
+  const paginatedTests = filteredTests.slice(
+    (currentPage - 1) * testsPerPage,
+    currentPage * testsPerPage
+  );
+
+  const withinRange = distance !== null && distance <= 20;
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-20">
+        <div className="w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  const isFromPackages = from === "packages";
+  const showTests = !isFromPackages;
+
   return (
-    <div className="container py-4">
-      {/* ================= LAB HEADER ================= */}
-      <div className="row g-4 mb-5 align-items-start">
-        {/* LEFT IMAGE + THUMBNAILS */}
-        <div className="col-lg-5">
-          <div className="border rounded shadow-sm p-3 bg-white text-center mb-3">
-            <img
-              src={lab.image || "https://placehold.co/400x350"}
-              alt={lab.name || "Lab"}
-              style={{ width: "100%", height: "350px", objectFit: "contain" }}
-              className="rounded"
-            />
-          </div>
+    <div className="w-full bg-gray-50 min-h-screen pb-20">
 
-          {/* Optional Thumbnail Strip */}
-          <div className="d-flex gap-2 justify-content-center flex-wrap">
-            {[1, 2, 3, 4].map((i) => (
-              <img
-                key={i}
-                src={lab.image || "https://placehold.co/70x70"}
-                className="rounded border"
-                style={{ width: "70px", height: "70px", cursor: "pointer", objectFit: "contain" }}
-              />
-            ))}
-          </div>
-        </div>
+      {/* HEADER */}
+      <div className="bg-white p-4 shadow-md rounded-xl mx-3 flex gap-4 items-center mt-5">
 
-        {/* RIGHT DETAILS */}
-        <div className="col-lg-7">
-          <h2 className="fw-bold mb-2">{lab.name || "Lab Name"}</h2>
-          <div className="d-flex align-items-center mb-2">
-            <span className="badge bg-success me-2 px-2 py-1" style={{ fontSize: "0.9rem" }}>
-              {(lab.rating ?? 4.5).toFixed(1)} <FaStar size={12} />
-            </span>
-            <span className="text-primary small" style={{ cursor: "pointer" }}>
-              2900 Ratings | 1800 Reviews
-            </span>
-          </div>
-          <div className="mb-3 text-muted">
-            <FaMapMarkerAlt /> {lab.address || "Lab Address"}
-          </div>
+        <img
+          src={lab?.image || "https://placehold.co/400x250"}
+          alt="lab"
+          className="h-[110px] w-[140px] object-contain rounded-lg border bg-gray-50"
+        />
 
-          <h3 className="text-danger fw-bold mb-2">
-            Starting at ₹{tests[0]?.testPrice ?? 399}
-          </h3>
-          <div className="text-muted mb-4 small">Inclusive of all taxes</div>
+        <div className="flex-1">
+          <h2 className="text-xl font-bold">
+            {lab?.lab_name || lab?.name}
+          </h2>
 
-          <div className="d-flex gap-2 mb-4 flex-wrap">
-            <button className="btn btn-warning fw-semibold px-4 shadow-sm">Add to Cart</button>
-            <button className="btn btn-danger fw-semibold px-4 shadow-sm">Buy Now</button>
-          </div>
+          {lab?.description && (
+            <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+              {lab.description}
+            </p>
+          )}
 
-          <ul className="list-unstyled text-muted small">
-            <li>✔ Certified Diagnostic Lab</li>
-            <li>✔ Free Sample Collection</li>
-            <li>✔ Report within 24 hours</li>
-          </ul>
+          <p className="text-sm text-gray-500 flex items-center gap-1 mt-1">
+            <FaMapMarkerAlt className="text-red-500" />
+            {lab?.address}
+          </p>
+
+          {distance !== null && withinRange && (
+            <p className="text-green-600 text-xs mt-1">
+              🚗 {distance} km away
+            </p>
+          )}
         </div>
       </div>
 
-      {/* ================= AVAILABLE TESTS ================= */}
-      <div className="mt-5">
-        <h4 className="fw-bold mb-3 text-danger">Available Tests</h4>
-      <div className="row g-4">
-        {tests.map((test) => {
-            const isWishlisted = wishlist.includes(test.testID);
-            const imageUrl = test.testImage
-              ? `${API_BASE}TestMasterImage/${test.testImage}`
-              : "https://placehold.co/300x300";
+      {/* OUT OF RANGE */}
+      {!withinRange ? (
+        <div className="text-center mt-10">Coming Soon</div>
+      ) : (
+        <>
+          {/* TESTS */}
+          {showTests && (
+            <div className="p-3 mt-5">
 
-          return (
-              <div key={test.testID} className="col-6 col-md-4 col-lg-3">
-              <div
-                  className="card border-0 shadow-sm h-100 position-relative overflow-hidden"
-                style={{
-                    cursor: "pointer",
-                  borderRadius: "12px",
-                  transition: "transform 0.3s",
-                  cursor: "pointer"
-                }}
-              >
-                {/* Wishlist */}
-                <div
-                  className="position-absolute top-0 end-0 m-2"
-                  style={{ zIndex: 2 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      addToWishlist(test);
+              <h4 className="text-center text-2xl font-bold mb-4 text-red-600">
+                Available Tests
+              </h4>
+
+              {/* ✅ SEARCH BAR */}
+              <div className="flex justify-center mb-5">
+                <div className="relative w-full md:w-[400px]">
+
+                  <Search
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    type="text"
+                    placeholder="Search test..."
+                    value={testSearch}
+                    onChange={(e) => {
+                      setTestSearch(e.target.value);
+                      setCurrentPage(1);
                     }}
-                >
-                  {isWishlisted ? (
-                    <FaHeart color="red" size={20} />
-                  ) : (
-                    <FaRegHeart color="#555" size={20} />
-                  )}
-                </div>
+                    className="w-full pl-9 pr-3 py-2 text-sm rounded-full border shadow-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  />
 
-                {/* Image */}
-                <img
-                    src={imageUrl}
-                    alt={test.testName}
-                    className="card-img-top p-2 rounded"
-                  style={{
-                      height: "180px",
-                    objectFit: "contain",
-                    borderRadius: "12px"
-                  }}
-                    onClick={() => setSelectedTestId(test.testID)}
-                    onMouseOver={(e) => (e.currentTarget.style.transform = "scale(1.05)")}
-                    onMouseOut={(e) => (e.currentTarget.style.transform = "scale(1)")}
-                />
-
-                <div className="card-body text-center p-3">
-                    <h6 className="fw-semibold mb-1">{test.testName}</h6>
-                  <div className="d-flex justify-content-center align-items-center mb-1">
-                    {[...Array(5)].map((_, i) => (
-                      <FaStar
-                        key={i}
-                        size={12}
-                          color={i < Math.round(test.rating ?? 4) ? "#ffc107" : "#e4e5e9"}
-                      />
-                    ))}
-                      <small className="text-muted ms-2">{test.reviews ?? 120} reviews</small>
-                  </div>
-                    <div className="fw-bold text-dark mb-2">₹{test.testPrice}</div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                {paginatedTests.map((t) => {
+                  const testId = t?.testID || t?.id;
+
+                  const inCart = cart.some(
+                    (item) => Number(item.productId) === Number(testId)
+                  );const originalPrice =
+  Number(t?.testPrice || t?.TestPrice) || 0;
+
+const sellingPrice =
+  Number(t?.sellingPrice || t?.SellingPrice) || originalPrice;
+
+const discount = originalPrice - sellingPrice;
+
+                  const img = t?.testImage;
+
+return (
+  <div
+    key={testId}
+    onClick={() => setSelectedTestId(testId)}
+    className="bg-white border rounded-xl shadow-sm p-2 flex flex-col w-full max-w-[200px] cursor-pointer hover:shadow-md transition"
+  >
+    {/* IMAGE */}
+    <div className="h-[110px] w-full flex items-center justify-center bg-gray-50 rounded-lg overflow-hidden">
+      <img
+        src={img}
+        alt="test"
+        className="max-h-full max-w-full object-contain"  // ✅ FIXED
+        onError={(e) =>
+          (e.target.src = "https://placehold.co/60x60?text=Test")
+        }
+      />
+    </div>
+
+    {/* NAME */}
+    <p className="text-[12px] mt-2 line-clamp-2 min-h-[32px] font-semibold text-gray-700 text-center">
+      {t?.testName}
+    </p>
+
+    {/* PRICE + BUTTON */}
+    <div className="flex items-center justify-between mt-2">
+
+      <div className="flex flex-col">
+       <div className="flex items-center gap-1">
+  <span className="text-sm font-bold text-green-600">
+    ₹{sellingPrice}
+  </span>
+
+  <span className="text-[10px] line-through text-gray-400">
+    ₹{originalPrice}
+  </span>
+</div>
+
+        {discount > 0 && (
+          <span className="text-[10px] text-red-500">
+            Save ₹{discount}
+          </span>
+        )}
       </div>
 
-      {/* ================= TEST DETAILS SLIDER ================= */}
-      {selectedTestId && <TestDetails id={selectedTestId} />}
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+
+          inCart
+            ? removeItem({
+                productId: testId,
+                categoryId: 2,
+                price: sellingPrice,
+                storeId: labId,
+                productName: t?.testName,
+              })
+            : addWithReplaceCheck({
+                productId: testId,
+                categoryId: 2,
+                price: sellingPrice,
+                storeId: labId,
+                productName: t?.testName,
+              });
+        }}
+        className={`flex items-center justify-center gap-1 px-3 py-1.5 min-w-[75px] rounded-md text-[11px] font-semibold border
+          ${
+            inCart
+              ? "bg-red-50 text-red-600 border-red-500"
+              : "bg-blue-50 text-blue-600 border-blue-500 hover:bg-blue-100"
+          }`}
+      >
+        {inCart ? "Remove" : "Add"}
+      </button>
+    </div>
+
+    <p className="text-[10px] text-gray-400 truncate mt-1 text-center">
+      {t?.labName || lab?.lab_name}
+    </p>
+  </div>
+);
+                })}
+              </div>
+
+              {/* PAGINATION (UNCHANGED) */}
+              <div className="flex justify-center mt-6 gap-2 flex-wrap items-center">
+                <button
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((prev) => prev - 1)}
+                  className={`px-3 py-1.5 text-sm rounded-md border transition
+                    ${
+                      currentPage === 1
+                        ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                        : "bg-white text-gray-600 hover:bg-gray-100"
+                    }`}
+                >
+                  Prev
+                </button>
+
+                {[...Array(totalPages)]
+                  .map((_, index) => index + 1)
+                  .filter((page) => {
+                    return (
+                      page === 1 ||
+                      page === totalPages ||
+                      (page >= currentPage - 1 && page <= currentPage + 1)
+                    );
+                  })
+                  .map((page, index, arr) => {
+                    const prevPage = arr[index - 1];
+
+                    return (
+                      <React.Fragment key={page}>
+                        {prevPage && page - prevPage > 1 && (
+                          <span className="px-2">...</span>
+                        )}
+
+                        <button
+                          onClick={() => setCurrentPage(page)}
+                          className={`px-3 py-1.5 text-sm rounded-md border transition
+                            ${
+                              currentPage === page
+                                ? "bg-red-500 text-white"
+                                : "bg-white text-gray-600 hover:bg-gray-100"
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+
+                <button
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((prev) => prev + 1)}
+                  className={`px-3 py-1.5 text-sm rounded-md border transition
+                    ${
+                      currentPage === totalPages
+                        ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                        : "bg-white text-gray-600 hover:bg-gray-100"
+                    }`}
+                >
+                  Next
+                </button>
+              </div>
+
+            </div>
+          )}
+
+          <div className="px-3 mt-6">
+            <PackagesSection labId={labId} />
+          </div>
+        </>
+      )}
+
+      {selectedTestId && (
+        <TestDetails
+          id={selectedTestId}
+          onClose={() => setSelectedTestId(null)}
+        />
+      )}
+
+      {LoginPopupComponent}
     </div>
   );
 }

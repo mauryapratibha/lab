@@ -1,110 +1,103 @@
 import axios from "axios";
 
-const BASE_URL = process.env.REACT_APP_API_URL;
+const BASE_API = "https://online-tech.in/api";
+const BASE_IMG = "https://www.online-tech.in";
 
-// ✅ Safety check
-if (!BASE_URL) {
-  console.error("❌ REACT_APP_API_URL is not defined in .env");
-}
+/* ================= IMAGE HELPER ================= */
+const getImageUrl = (img, type = "test") => {
+  if (!img) return null;
 
-/* ===================== LAB DETAILS ===================== */
+  if (img.startsWith("http")) return img;
 
-// 🔹 Fetch SINGLE lab by ID
-export const fetchLabById = async (labId) => {
+  const clean = img.trim().replace(/\s/g, "%20");
+
+  return type === "lab"
+    ? `${BASE_IMG}/LabImage/${clean}`
+    : `${BASE_IMG}/TestMasterImage/${clean}`;
+};
+
+/* ================= FETCH LAB ================= */
+export const fetchLabDetails = async (labId) => {
   try {
-    const response = await axios.get(`${BASE_URL}Lab/${labId}`);
-    const lab = response.data?.data;
+    const res = await axios.get(`${BASE_API}/Lab?id=${labId}`);
+    const data = res.data;
+
+    const lab = Array.isArray(data)
+      ? data.find((l) => Number(l.id) === Number(labId))
+      : data;
 
     if (!lab) return null;
 
-    const imageUrl = lab.lab_image
-      ? `https://online-tech.in/LabImage/${lab.lab_image
-          .trim()
-          .replace(/\s/g, "%20")}`
-      : "https://placehold.co/400x250?text=No+Image";
-
     return {
-      id: lab.id,
-      name: lab.lab_name || "Unnamed Lab",
-      phone: lab.phone_no || "N/A",
-      email: lab.email || "N/A",
-      description: lab.description || "No description",
-      address: lab.address || "N/A",
-      image: imageUrl,
-      rating: lab.rating ?? 4.2, // ⭐ default
+      ...lab,
+      image: getImageUrl(
+        lab.lab_image || lab.image || lab.labImage,
+        "lab"
+      ),
     };
-  } catch (error) {
-    console.error(
-      "❌ Error fetching lab by id:",
-      error?.response || error?.message
-    );
+  } catch (err) {
+    console.error("❌ LAB API ERROR:", err);
     return null;
   }
 };
 
-/* ===================== LAB TESTS ===================== */
-
-// 🔹 Fetch lab tests by lab ID
-export const fetchLabTests = async (labId) => {
+/* ================= FETCH TESTS ================= */
+export const fetchLabTests = async ({
+  labId,
+  pageNumber = 1,
+  pageSize = 2000,
+  search = "",        // ✅ NEW (search support)
+  symptomId = 0,      // ✅ flexible
+}) => {
   try {
     const payload = {
-      name: "",
+      name: search || "",   // ✅ backend search key
       labId: Number(labId),
-      symptomId: 0,
+      symptomId: Number(symptomId),
+      pageNumber,
+      pageSize,
     };
 
-    const response = await axios.post(`${BASE_URL}Lab/TestSearch`, payload);
+    console.log("📤 TEST API PAYLOAD:", payload);
 
-    if (Array.isArray(response.data?.data)) return response.data.data;
-    if (Array.isArray(response.data)) return response.data;
-    return [];
-  } catch (error) {
-    console.error(
-      "❌ Error fetching lab tests:",
-      error?.response || error?.message
-    );
+    const res = await axios.post(`${BASE_API}/Lab/TestSearch`, payload);
+
+    console.log("📥 TEST API RESPONSE:", res.data);
+
+    const list = res.data?.data || [];
+
+    return list.map((t) => {
+      let img = t.testImage || t.TestImage;
+
+      // ✅ fallback lab image
+      if (!img && t?.lab?.lab_image) {
+        img = getImageUrl(t.lab.lab_image, "lab");
+      }
+
+      // ✅ convert relative → full url
+      if (img && !img.startsWith("http")) {
+        img = getImageUrl(img, "test");
+      }
+
+      return {
+        ...t,
+        testImage: img || "https://placehold.co/60x60?text=Test",
+      };
+    });
+
+  } catch (err) {
+    console.error("❌ TEST API ERROR:", err?.response || err);
     return [];
   }
 };
 
-/* ===================== WISHLIST ===================== */
-
-// 🔹 Fetch wishlist by customer ID
-export const fetchWishlistByCustomer = async (customerId) => {
+/* ================= FETCH PACKAGES ================= */
+export const fetchPackages = async (labId) => {
   try {
-    const response = await axios.get(
-      `${BASE_URL}WishlistAPI/GetWishlistByCustomerId`,
-      {
-        params: { CustomerId: customerId },
-      }
-    );
-
-    return response.data?.data || [];
-  } catch (error) {
-    console.error(
-      "❌ Error fetching wishlist:",
-      error?.response || error?.message
-    );
+    const res = await axios.get(`${BASE_API}/Package?id=${labId}`);
+    return Array.isArray(res.data) ? res.data : res.data?.data || [];
+  } catch (err) {
+    console.error("❌ PACKAGE API ERROR:", err);
     return [];
-  }
-};
-
-// 🔹 Add item to wishlist
-export const addWishlistItem = async (payload) => {
-  try {
-    const response = await axios.post(
-      `${BASE_URL}WishlistAPI/InsertWishlist`,
-      payload,
-      {
-        headers: { "Content-Type": "application/json" },
-      }
-    );
-    return response.data;
-  } catch (error) {
-    console.error(
-      "❌ Error adding wishlist item:",
-      error?.response || error?.message
-    );
-    throw error;
   }
 };

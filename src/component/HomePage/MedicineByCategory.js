@@ -1,4 +1,8 @@
+// src/components/Medicine/MedicineByCategory.js
 import React, { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { addItem, removeItem } from "../../Redux/CartSlice";
+import { updateCartOnServer } from "../../services/Cart/CartPage"; 
 import { fetchMedicineByCategory } from "../../services/HomePage/MedicineByCategoryApi";
 
 export default function MedicineByCategory({ categoryId, onClose }) {
@@ -7,15 +11,20 @@ export default function MedicineByCategory({ categoryId, onClose }) {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
 
+  const dispatch = useDispatch();
+  const reduxCart = useSelector((state) => state.cart.items);
+
+  // Panel open animation
   useEffect(() => {
     setTimeout(() => setOpen(true), 50);
   }, []);
 
+  // Fetch medicines by category
   useEffect(() => {
     const load = async () => {
       try {
         const data = await fetchMedicineByCategory(categoryId);
-        setMedicines(data);
+        setMedicines(Array.isArray(data) ? data : []);
       } catch (e) {
         setError("Failed to load medicines");
       } finally {
@@ -25,9 +34,59 @@ export default function MedicineByCategory({ categoryId, onClose }) {
     load();
   }, [categoryId]);
 
+  // Close panel
   const closePanel = () => {
     setOpen(false);
     setTimeout(onClose, 300);
+  };
+
+  // ================= CART FUNCTIONS =================
+  const getCartQty = (medicineId) => {
+    return reduxCart.find((i) => i.productId === medicineId && i.categoryId === 1)?.quantity || 0;
+  };
+
+  const handleAdd = async (med) => {
+    try {
+      await updateCartOnServer({
+        productId: med.id,
+        categoryId: 1,
+        quantity: 1,
+        price: med.salePrice,
+      });
+
+      dispatch(
+        addItem({
+          productId: med.id,
+          categoryId: 1,
+          name: med.name,
+          price: med.salePrice,
+          quantity: 1,
+        })
+      );
+    } catch (err) {
+      console.error("Add to cart failed", err);
+    }
+  };
+
+  const handleRemove = async (med) => {
+    try {
+      await updateCartOnServer({
+        productId: med.id,
+        categoryId: 1,
+        quantity: -1,
+        price: med.salePrice,
+      });
+
+      dispatch(
+        removeItem({
+          productId: med.id,
+          categoryId: 1,
+          quantity: 1,
+        })
+      );
+    } catch (err) {
+      console.error("Remove from cart failed", err);
+    }
   };
 
   return (
@@ -77,55 +136,55 @@ export default function MedicineByCategory({ categoryId, onClose }) {
           <p className="text-center py-5 text-muted">No medicines found.</p>
         ) : (
           <div className="p-3">
-            {medicines.map((med) => (
-              <div key={med.id} className="card mb-3 shadow-sm border-0">
-                <div className="row g-0 align-items-center">
-                  <div className="col-4">
-                    <img
-                      src={
-                        med.image
-                          ? `https://www.online-tech.in/${med.image}`
-                          : "https://placehold.co/200x120"
-                      }
-                      className="img-fluid ms-1"
-                      style={{ height: "100px", width: "100%", objectFit: "cover" }}
-                    />
-                  </div>
-                  <div className="col-8">
-                    <div className="card-body py-2">
-                      <h6 className="fw-bold text-truncate">{med.name}</h6>
+            {medicines.map((med) => {
+              const qty = getCartQty(med.id);
+              return (
+                <div key={med.id} className="card mb-3 shadow-sm border-0">
+                  <div className="row g-0 align-items-center">
+                    <div className="col-4">
+                      <img
+                        src={med.image ? `https://www.online-tech.in/${med.image}` : "https://placehold.co/200x120"}
+                        className="img-fluid ms-1"
+                        style={{ height: "100px", width: "100%", objectFit: "cover" }}
+                      />
+                    </div>
+                    <div className="col-8">
+                      <div className="card-body py-2">
+                        <h6 className="fw-bold text-truncate">{med.name}</h6>
+                        {med.saltName && <div className="small text-muted">Salt: {med.saltName}</div>}
+                        {med.strength && <div className="small text-muted">Strength: {med.strength}</div>}
+                        {med.isPrescription !== undefined && (
+                          <div className="small text-muted">
+                            {med.isPrescription ? "Prescription Required" : "OTC"}
+                          </div>
+                        )}
+                        {med.description && (
+                          <div className="small text-truncate" title={med.description}>
+                            {med.description}
+                          </div>
+                        )}
 
-                      {med.saltName && (
-                        <div className="small text-muted">Salt: {med.saltName}</div>
-                      )}
-
-                      {med.strength && (
-                        <div className="small text-muted">Strength: {med.strength}</div>
-                      )}
-
-                      {med.isPrescription !== undefined && (
-                        <div className="small text-muted">
-                          {med.isPrescription ? "Prescription Required" : "OTC"}
-                        </div>
-                      )}
-
-                      {med.description && (
-                        <div
-                          className="small text-truncate"
-                          title={med.description}
-                        >
-                          {med.description}
-                        </div>
-                      )}
-
-                      <button className="btn btn-sm btn-danger mt-2">
-                        Add to Cart
-                      </button>
+                        {/* Add / Quantity Buttons */}
+                        {qty === 0 ? (
+                          <button
+                            className="btn btn-sm btn-danger mt-2 w-100 rounded-pill fw-semibold"
+                            onClick={() => handleAdd(med)}
+                          >
+                            Add +
+                          </button>
+                        ) : (
+                          <div className="d-flex justify-content-between align-items-center bg-light border rounded-pill px-2 mt-2">
+                            <button onClick={() => handleRemove(med)} className="btn btn-sm text-danger fw-bold">–</button>
+                            <span className="fw-bold">{qty}</span>
+                            <button onClick={() => handleAdd(med)} className="btn btn-sm text-danger fw-bold">+</button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
