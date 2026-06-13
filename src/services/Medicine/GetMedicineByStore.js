@@ -1,7 +1,10 @@
 import axios from "axios";
 
-const BASE_URL = "https://online-tech.in/api/Medicine";
-const IMAGE_BASE_URL = "https://online-tech.in/companymedicineImage/";
+// ✅ Get API Base URL from env
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+
+// ✅ Dynamic IMAGE BASE URL (using same domain from env)
+const IMAGE_BASE_URL = process.env.REACT_APP_IMAGE_BASE_URL || "https://online-tech.in/companymedicineImage/";
 
 export const fetchMedicinesByStore = async (
   storeId,
@@ -14,7 +17,8 @@ export const fetchMedicinesByStore = async (
   }
 
   try {
-    const url = `${BASE_URL}/GetMedicineByStore?store=${storeId}&pageNumber=${pageNumber}&pageSize=${pageSize}`;
+    // ✅ Using env URL for API
+    const url = `${API_BASE_URL}Medicine/GetMedicineByStore?store=${storeId}&pageNumber=${pageNumber}&pageSize=${pageSize}`;
 
     console.log("📡 API CALL 👉", url);
 

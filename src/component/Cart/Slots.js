@@ -16,6 +16,9 @@ export default function Slots() {
   const [slots, setSlots] = useState([]);
   const [storeId, setStoreId] = useState(null);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   /* ================= GET STORE ID ================= */
   useEffect(() => {
     const fetchCart = async () => {
@@ -41,8 +44,9 @@ export default function Slots() {
       if (!storeId) return;
 
       try {
+        // ✅ Using env URL
         const resp = await axios.get(
-          `https://online-tech.in/api/CompanyAPI/GetShiftByStore?storeId=${storeId}`
+          `${API_BASE_URL}CompanyAPI/GetShiftByStore?storeId=${storeId}`
         );
 
         generateSlots(resp.data);
@@ -52,7 +56,7 @@ export default function Slots() {
     };
 
     fetchShift();
-  }, [storeId, selectedDate]);
+  }, [storeId, selectedDate, API_BASE_URL]);
 
   /* ================= GENERATE SLOTS ================= */
   const generateSlots = (shiftData) => {

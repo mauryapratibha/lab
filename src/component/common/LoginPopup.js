@@ -5,9 +5,11 @@ import { sendOtp, verifyOtp } from "../../services/SignIn/authApi";
 import { UserContext } from "../../context/UserContext";
 import { requestPermission } from "../../firebase/messaging";
 import { toast } from "react-toastify";
+import { usePopupLock } from "../../context/PopupLockContext"; // ✅ ADDED
 
 export default function LoginPopup({ isOpen, onClose, disabled }) {
   const { loginUser } = useContext(UserContext);
+  const { openLock, closeLock } = usePopupLock(); // ✅ ADDED
 
   const [step, setStep] = useState("choice");
   const [identifier, setIdentifier] = useState("");
@@ -15,54 +17,91 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
   const [loading, setLoading] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [error, setError] = useState("");
+  
+  // Stronger guards
+  const [isClosing, setIsClosing] = useState(false);
+  const hasOpenedRef = useRef(false);
+  const closeTimeoutRef = useRef(null);
 
   const firstOtpRef = useRef(null);
   const popupRef = useRef(null);
 
-  // RESET WHEN OPEN
+  // ✅ ADDED: Popup lock management
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !disabled && !isClosing) {
+      openLock("login");
+      console.log("🔒 Login popup locked");
+    } else {
+      closeLock("login");
+      console.log("🔓 Login popup unlocked");
+    }
+    
+    return () => {
+      closeLock("login");
+    };
+  }, [isOpen, disabled, isClosing, openLock, closeLock]);
+
+  // RESET WHEN OPEN - with stronger guard
+  useEffect(() => {
+    if (isOpen && !disabled && !hasOpenedRef.current) {
+      hasOpenedRef.current = true;
       setStep("choice");
       setIdentifier("");
       setOtp(["", "", "", "", "", ""]);
       setError("");
       setTimeLeft(0);
+      setIsClosing(false);
+      
+      // Reset flag after animation
+      setTimeout(() => {
+        hasOpenedRef.current = false;
+      }, 300);
     }
-  }, [isOpen]);
+    
+    // Reset when closed
+    if (!isOpen) {
+      hasOpenedRef.current = false;
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+      }
+    }
+  }, [isOpen, disabled]);
 
   // AUTO CLOSE IF DISABLED
   useEffect(() => {
-    if (disabled && isOpen) {
-      onClose();
+    if (disabled && isOpen && !isClosing) {
+      handleSafeClose();
     }
-  }, [disabled, isOpen, onClose]);
+  }, [disabled, isOpen, isClosing]);
 
   // ESC CLOSE
   useEffect(() => {
     const handleEsc = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && isOpen && !isClosing && !loading) {
+        handleSafeClose();
+      }
     };
     document.addEventListener("keydown", handleEsc);
     return () => document.removeEventListener("keydown", handleEsc);
-  }, [onClose]);
+  }, [isOpen, isClosing, loading]);
 
-  // CLICK OUTSIDE CLOSE (GUARDED)
+  // CLICK OUTSIDE CLOSE
   const handleOutsideClick = (e) => {
-    if (disabled) return;
+    if (disabled || isClosing || loading) return;
 
     if (popupRef.current && !popupRef.current.contains(e.target)) {
-      onClose();
+      handleSafeClose();
     }
   };
 
   // AUTO FOCUS OTP
   useEffect(() => {
-    if (step === "otp") {
+    if (step === "otp" && isOpen && !isClosing) {
       setTimeout(() => {
         firstOtpRef.current?.focus();
       }, 100);
     }
-  }, [step]);
+  }, [step, isOpen, isClosing]);
 
   // TIMER
   useEffect(() => {
@@ -71,8 +110,28 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
     return () => clearTimeout(t);
   }, [timeLeft]);
 
-  // ❌ BLOCK RENDER IF NOT OPEN OR DISABLED
-  if (!isOpen || disabled) return null;
+  // SAFE CLOSE FUNCTION with cleanup
+  const handleSafeClose = () => {
+    if (isClosing || !isOpen) return;
+    
+    setIsClosing(true);
+    
+    // Clear any pending timeouts
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+    }
+    
+    closeTimeoutRef.current = setTimeout(() => {
+      onClose();
+      setTimeout(() => {
+        setIsClosing(false);
+        hasOpenedRef.current = false;
+      }, 100);
+    }, 50);
+  };
+
+  // BLOCK RENDER
+  if (!isOpen || disabled || isClosing) return null;
 
   // SEND OTP
   const handleSendOtp = async () => {
@@ -82,6 +141,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
     }
 
     setLoading(true);
+    setError("");
     const res = await sendOtp(identifier);
     setLoading(false);
 
@@ -119,7 +179,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
       });
 
       toast.success("Login Successful ✅");
-      onClose();
+      handleSafeClose();
     } else {
       setError(res?.error || "Invalid OTP");
     }
@@ -146,20 +206,17 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
       onClick={handleOutsideClick}
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm"
     >
-      {/* CARD */}
       <div
         ref={popupRef}
         className="relative w-[90%] max-w-sm bg-white/90 backdrop-blur-xl rounded-2xl shadow-2xl p-6 text-center animate-scaleIn"
       >
-        {/* ❌ CLOSE BUTTON */}
         <button
-          onClick={onClose}
+          onClick={handleSafeClose}
           className="absolute top-3 right-3 w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-md hover:bg-red-100 hover:text-red-600 transition-all duration-200"
         >
           <X size={18} />
         </button>
 
-        {/* ICON */}
         <div className="flex justify-center mb-4">
           <div className="bg-red-100 text-red-600 p-4 rounded-full shadow-md">
             <FaLock size={20} />
@@ -174,7 +231,6 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
           Please login to continue
         </p>
 
-        {/* STEP 1 */}
         {step === "choice" && (
           <div className="flex flex-col gap-3">
             <button
@@ -185,7 +241,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
             </button>
 
             <button
-              onClick={onClose}
+              onClick={handleSafeClose}
               className="w-full py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition"
             >
               Cancel
@@ -193,7 +249,6 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
           </div>
         )}
 
-        {/* STEP 2 */}
         {step === "form" && (
           <div className="space-y-3">
             <input
@@ -201,7 +256,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
               placeholder="Enter Mobile or Email"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full border px-3 py-2 rounded-lg"
+              className="w-full border px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
             />
 
             {error && <p className="text-red-500 text-sm">{error}</p>}
@@ -209,14 +264,13 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
             <button
               onClick={handleSendOtp}
               disabled={loading}
-              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-red-500 to-pink-500 text-white font-semibold shadow-md hover:opacity-90 active:scale-95 transition"
+              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-red-500 to-pink-500 text-white font-semibold shadow-md hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? "Sending..." : "Send OTP"}
             </button>
           </div>
         )}
 
-        {/* STEP 3 */}
         {step === "otp" && (
           <div className="space-y-3">
             <p className="text-sm text-gray-600">
@@ -232,7 +286,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
                   value={d}
                   onChange={(e) => handleOtpChange(e.target.value, i)}
                   maxLength={1}
-                  className="w-10 h-12 text-center border rounded-lg"
+                  className="w-10 h-12 text-center border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               ))}
             </div>
@@ -242,7 +296,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
                 Resend in {timeLeft}s
               </p>
             ) : (
-              <button onClick={handleSendOtp} className="text-red-500 text-sm">
+              <button onClick={handleSendOtp} className="text-red-500 text-sm hover:text-red-600 transition">
                 Resend OTP
               </button>
             )}
@@ -252,7 +306,7 @@ export default function LoginPopup({ isOpen, onClose, disabled }) {
             <button
               onClick={handleVerifyOtp}
               disabled={loading}
-              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-red-500 to-pink-500 text-white font-semibold shadow-md hover:opacity-90 active:scale-95 transition"
+              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-red-500 to-pink-500 text-white font-semibold shadow-md hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? "Verifying..." : "Verify OTP"}
             </button>

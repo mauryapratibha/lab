@@ -30,6 +30,9 @@ export default function CallPopup({ isOpen, onClose }) {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
   const [isAutoSubmitted, setIsAutoSubmitted] = useState(false);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   /* ================= RESET + OPEN ================= */
   useEffect(() => {
     if (!isOpen) {
@@ -62,14 +65,15 @@ export default function CallPopup({ isOpen, onClose }) {
             ? user?.identifier || ""
             : user?.email || "",
           phoneNo: resolvedPhone,
-          dateForCall: new Date().toISOString(), // ✅ FIX ADDED
+          dateForCall: new Date().toISOString(),
           status: true,
         };
 
         console.log("📤 AUTO PAYLOAD:", payload);
 
+        // ✅ Using env URL
         const response = await fetch(
-          "https://online-tech.in/api/Customer/InsertCallUs",
+          `${API_BASE_URL}Customer/InsertCallUs`,
           {
             method: "POST",
             headers: {
@@ -94,7 +98,7 @@ export default function CallPopup({ isOpen, onClose }) {
     };
 
     autoSubmit();
-  }, [isOpen, isLoggedIn, isAutoSubmitted, user, resolvedPhone]);
+  }, [isOpen, isLoggedIn, isAutoSubmitted, user, resolvedPhone, API_BASE_URL]);
 
   if (!isOpen) return null;
 
@@ -124,14 +128,15 @@ export default function CallPopup({ isOpen, onClose }) {
         name: form.name,
         email: form.email,
         phoneNo: form.phoneNo,
-        dateForCall: new Date().toISOString(), // ✅ FIX ADDED
+        dateForCall: new Date().toISOString(),
         status: true,
       };
 
       console.log("📤 MANUAL PAYLOAD:", payload);
 
+      // ✅ Using env URL
       const res = await fetch(
-        "https://online-tech.in/api/Customer/InsertCallUs",
+        `${API_BASE_URL}Customer/InsertCallUs`,
         {
           method: "POST",
           headers: {

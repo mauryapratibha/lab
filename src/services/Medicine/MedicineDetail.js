@@ -1,10 +1,12 @@
 import axios from "axios";
 
-const BASE_URL = "https://online-tech.in/api/Medicine";
+// ✅ Get API Base URL from env
+const API_BASE_URL = process.env.REACT_APP_API_URL;
 
 export const fetchMedicineById = async (medicineId) => {
   try {
-    const response = await axios.get(`${BASE_URL}/GetMedicineById?medicineId=${medicineId}`);
+    // ✅ Using env URL
+    const response = await axios.get(`${API_BASE_URL}Medicine/GetMedicineById?medicineId=${medicineId}`);
     const data = response.data;
 
     // If the API returns an array, take the first element

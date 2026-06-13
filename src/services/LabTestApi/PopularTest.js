@@ -1,7 +1,9 @@
 // services/LabTestApi/PopularTest.js
 import axios from "axios";
 
-const BASE_URL = "https://online-tech.in/api/Lab";
+// ✅ Sirf .env se URL lega, koi fallback nahi
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+const BASE_URL = `${API_BASE_URL}Lab`;
 
 export const getAllTests = async (pageNumber = 1, pageSize = 50) => {
   try {

@@ -1,9 +1,12 @@
 // /services/cartApi.js
 
+// ✅ Sirf .env se URL lega
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+
 export const getCartByUserId = async (userId) => {
   try {
     const resp = await fetch(
-      `https://online-tech.in/api/MasterAPI/GetCartByUserId?userId=${userId}`
+      `${API_BASE_URL}MasterAPI/GetCartByUserId?userId=${userId}`
     );
 
     const text = await resp.text();

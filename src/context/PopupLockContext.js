@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo } from "react";
+import React, { createContext, useContext, useState, useMemo, useCallback } from "react";
 
 const PopupLockContext = createContext();
 
@@ -11,32 +11,38 @@ export function PopupLockProvider({ children }) {
     call: false,
   });
 
-  // 🔑 set specific popup lock
-  const setLock = (key, value) => {
+  // 🔑 set specific popup lock - Memoize karo
+  const setLock = useCallback((key, value) => {
     setLocks((prev) => ({
       ...prev,
       [key]: value,
     }));
-  };
+  }, []); // ✅ Empty dependency array
+
+  // ✅ FIXED: useCallback se wrap karo
+  const openLock = useCallback((key) => {
+    setLock(key, true);
+  }, [setLock]); // ✅ setLock par depend karo
+
+  // ✅ FIXED: useCallback se wrap karo
+  const closeLock = useCallback((key) => {
+    setLock(key, false);
+  }, [setLock]); // ✅ setLock par depend karo
 
   // 🔥 check if ANY popup is open
   const isAnyPopupOpen = useMemo(() => {
     return Object.values(locks).some(Boolean);
   }, [locks]);
 
-  // 🔥 helper actions (optional but useful)
-  const openLock = (key) => setLock(key, true);
-  const closeLock = (key) => setLock(key, false);
-
   // 🔥 close all popups at once (bonus)
-  const resetLocks = () => {
+  const resetLocks = useCallback(() => {
     setLocks({
       login: false,
       location: false,
       cart: false,
       call: false,
     });
-  };
+  }, []); // ✅ Empty dependency array
 
   return (
     <PopupLockContext.Provider
@@ -55,4 +61,10 @@ export function PopupLockProvider({ children }) {
 }
 
 // 🔥 custom hook
-export const usePopupLock = () => useContext(PopupLockContext);
+export const usePopupLock = () => {
+  const context = useContext(PopupLockContext);
+  if (!context) {
+    throw new Error("usePopupLock must be used within PopupLockProvider");
+  }
+  return context;
+};

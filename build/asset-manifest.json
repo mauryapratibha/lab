@@ -1,36 +1,28 @@
 {
   "files": {
-    "main.css": "/static/css/main.c783d8ec.css",
-    "main.js": "/static/js/main.86e0f944.js",
+    "main.css": "/static/css/main.746994ed.css",
+    "main.js": "/static/js/main.60d21204.js",
     "static/media/lab_video.mp4": "/static/media/lab_video.2e4eaebf8c7ec00a6a47.mp4",
     "static/media/bootstrap-icons.woff?": "/static/media/bootstrap-icons.1295669cd4e305c97f2c.woff",
     "static/media/bootstrap-icons.woff2?": "/static/media/bootstrap-icons.92ea18a81d737146ff04.woff2",
     "static/media/medrpha_logo.png": "/static/media/medrpha_logo.0aa6e5b425fdb22bbe6a.png",
-    "static/media/product.webp": "/static/media/product.7d01a04bf43a0cb59c36.webp",
+    "static/media/appstore.png": "/static/media/appstore.bb4d4b53e831171dc979.png",
     "static/media/home3.avif": "/static/media/home3.19dca7a39189e5b2070d.avif",
-    "static/media/product1.webp": "/static/media/product1.595af26cda441766d803.webp",
     "static/media/home1.avif": "/static/media/home1.bfd5667e339c5752d925.avif",
-    "static/media/medicine2.avif": "/static/media/medicine2.20df29135f4cdc8b2cbe.avif",
     "static/media/home2.avif": "/static/media/home2.b49eeabe1a1c74d4a93e.avif",
     "static/media/beauty3.avif": "/static/media/beauty3.dc9abacb36ca014c1bc1.avif",
-    "static/media/medicine1.avif": "/static/media/medicine1.1ee055f519dd7ecded1f.avif",
     "static/media/beauty4.avif": "/static/media/beauty4.aa73766bccc80db6d378.avif",
     "static/media/beauty2.avif": "/static/media/beauty2.e25eef121a2e105724c1.avif",
-    "static/media/home7.avif": "/static/media/home7.111cbf5adbfb2afd49f0.avif",
-    "static/media/home5.avif": "/static/media/home5.cf9c5d70f12c758f6efb.avif",
-    "static/media/home4.avif": "/static/media/home4.4eb1f8ebe3c8e7d04019.avif",
-    "static/media/home8.avif": "/static/media/home8.571576b10478ee3fbd5e.avif",
-    "static/media/home6.avif": "/static/media/home6.18f4298dad6003be7b41.avif",
     "static/media/slick.svg": "/static/media/slick.2630a3e3eab21c607e21.svg",
     "static/media/slick.eot": "/static/media/slick.a4e97f5a2a64f0ab1323.eot",
     "static/media/slick.ttf": "/static/media/slick.c94f7671dcc99dce43e2.ttf",
     "static/media/slick.woff": "/static/media/slick.295183786cd8a1389865.woff",
     "index.html": "/index.html",
-    "main.c783d8ec.css.map": "/static/css/main.c783d8ec.css.map",
-    "main.86e0f944.js.map": "/static/js/main.86e0f944.js.map"
+    "main.746994ed.css.map": "/static/css/main.746994ed.css.map",
+    "main.60d21204.js.map": "/static/js/main.60d21204.js.map"
   },
   "entrypoints": [
-    "static/css/main.c783d8ec.css",
-    "static/js/main.86e0f944.js"
+    "static/css/main.746994ed.css",
+    "static/js/main.60d21204.js"
   ]
 }

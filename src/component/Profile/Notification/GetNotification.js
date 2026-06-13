@@ -22,6 +22,9 @@ const GetNotification = () => {
 
   console.log("🆔 USER ID =>", userId);
 
+  // ✅ GET API BASE URL FROM ENV
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   // ✅ FETCH API
   const fetchNotifications = async () => {
     if (!userId) {
@@ -33,9 +36,9 @@ const GetNotification = () => {
       setLoading(true);
       setError("");
 
-      // ✅ API HIT
+      // ✅ API HIT WITH ENV URL
       const response = await axios.get(
-        "https://online-tech.in/api/Coupan/GetNotificationByUserId",
+        `${API_BASE_URL}Coupan/GetNotificationByUserId`,
         {
           params: {
             userId: userId,

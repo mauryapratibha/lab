@@ -9,6 +9,9 @@ export default function GetCartDetails() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   useEffect(() => {
     fetchCart();
   }, []);
@@ -24,8 +27,9 @@ export default function GetCartDetails() {
         return;
       }
 
+      // ✅ Using env URL
       const res = await axios.get(
-        `https://online-tech.in/api/MasterAPI/GetCartByUserId?userId=${user.userId}`
+        `${API_BASE_URL}MasterAPI/GetCartByUserId?userId=${user.userId}`
       );
 
       const cart = res?.data?.data?.[0];
@@ -73,8 +77,9 @@ export default function GetCartDetails() {
         storeId: 0, // optional if not needed
       };
 
+      // ✅ Using env URL
       const res = await axios.post(
-        "https://online-tech.in/api/MasterAPI/AddToCart",
+        `${API_BASE_URL}MasterAPI/AddToCart`,
         payload
       );
 

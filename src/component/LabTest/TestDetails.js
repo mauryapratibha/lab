@@ -50,8 +50,9 @@ export default function TestDetails({ id, onClose }) {
 
         setTest(testData || null);
 
+        // ✅ Using env URL for synonyms API
         const synRes = await axios.get(
-          `https://online-tech.in/api/MasterAPI/TestSynonymsByTestId`,
+          `${API_BASE}MasterAPI/TestSynonymsByTestId`,
           {
             params: {
               TestId: finalId,
@@ -73,6 +74,9 @@ export default function TestDetails({ id, onClose }) {
 
     fetchTestDetails();
   }, [finalId, API_BASE]);
+
+  // ✅ Image Base URL from env
+  const BASE_IMG = API_BASE?.replace('/api/', '');
 
   if (loading) {
     return (
@@ -165,8 +169,9 @@ export default function TestDetails({ id, onClose }) {
                   <div key={i} className="px-2">
                     <div className="p-3 bg-gray-50 rounded-xl text-center">
                       {s.testImage ? (
+                        // ✅ Using env URL for image
                         <img
-                          src={`https://www.online-tech.in/TestMasterImage/${s.testImage}`}
+                          src={`${BASE_IMG}/TestMasterImage/${s.testImage}`}
                           className="h-20 mx-auto object-contain"
                           alt=""
                         />

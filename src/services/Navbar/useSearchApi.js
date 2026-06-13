@@ -5,6 +5,9 @@ export default function useSearchApi(searchTerm) {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  // ✅ Get API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   useEffect(() => {
     // empty or less than 3 letters → clear results
     if (!searchTerm || searchTerm.trim().length < 3) {
@@ -16,8 +19,9 @@ export default function useSearchApi(searchTerm) {
       setLoading(true);
 
       try {
+        // ✅ Using env URL
         const res = await axios.get(
-          `https://online-tech.in/api/MasterAPI/TestSearchMaster?SearchText=${searchTerm}`
+          `${API_BASE_URL}MasterAPI/TestSearchMaster?SearchText=${searchTerm}`
         );
 
         // API returns array OR object — always convert to array safely
@@ -31,7 +35,7 @@ export default function useSearchApi(searchTerm) {
     };
 
     fetchData();
-  }, [searchTerm]);
+  }, [searchTerm, API_BASE_URL]);
 
   return { results, loading };
 }

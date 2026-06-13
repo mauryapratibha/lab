@@ -1,10 +1,9 @@
-
 export async function getFamilyMembersById(userId) {
   try {
    
     if (!userId) {
       const userData = JSON.parse(localStorage.getItem("medarphaUser"));
-      userId = userData?.id || userData?.userId || userData?.UserId || 55; // fallback for testing
+      userId = userData?.id || userData?.userId || userData?.UserId;
     }
 
     if (!userId) {
@@ -12,8 +11,10 @@ export async function getFamilyMembersById(userId) {
       return [];
     }
 
-    const apiUrl = `https://online-tech.in/api/Customer/GetFamilyMemberByUserId/${userId}`;
-    console.log("🌐 Fetching Family Members:", apiUrl);
+    // ✅ Dynamic URL - env use karega
+    const apiUrl = `${process.env.REACT_APP_API_URL}Customer/GetFamilyMemberByUserId/${userId}`;
+    console.log("🌐 Fetching Family Members for User ID: ${userId}");
+    console.log("🌐 URL:", apiUrl);
 
     const response = await fetch(apiUrl);
 

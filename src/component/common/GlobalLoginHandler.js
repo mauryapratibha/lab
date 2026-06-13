@@ -6,11 +6,59 @@ export default function GlobalLoginHandler({
   blockLoginPopup = false,
 }) {
   const timerRef = useRef(null);
-  const { isAnyPopupOpen } = usePopupLock(); // 🔥 GLOBAL CONTROL
+  const isTriggeringRef = useRef(false); // ✅ ADDED: Prevent multiple triggers
+  const lastTriggerTimeRef = useRef(0); // ✅ ADDED: Debounce
+  const { isAnyPopupOpen, locks } = usePopupLock(); // 🔥 GLOBAL CONTROL
 
   const isLoggedIn = () => {
     const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
     return !!user?.userId;
+  };
+
+  // ✅ ADDED: Safe trigger function with duplicate prevention
+  const safeTrigger = () => {
+    // Check if already triggering
+    if (isTriggeringRef.current) {
+      console.log("⏸️ GlobalLoginHandler: Already triggering, skipping");
+      return;
+    }
+
+    // Debounce - prevent multiple triggers within 2 seconds
+    const now = Date.now();
+    if (now - lastTriggerTimeRef.current < 2000) {
+      console.log("⏸️ GlobalLoginHandler: Too frequent, skipping");
+      return;
+    }
+
+    // 🔥 MAIN CHECK - If ANY popup is open (login, location, cart, call)
+    if (isAnyPopupOpen) {
+      console.log("⏸️ GlobalLoginHandler: Popup already open:", locks);
+      return;
+    }
+
+    // Check if user is logged in
+    if (isLoggedIn()) {
+      console.log("✅ GlobalLoginHandler: User already logged in");
+      return;
+    }
+
+    // Check if login popup is blocked
+    if (blockLoginPopup) {
+      console.log("⏸️ GlobalLoginHandler: Login popup blocked");
+      return;
+    }
+
+    // All checks passed - trigger login
+    isTriggeringRef.current = true;
+    lastTriggerTimeRef.current = now;
+    
+    console.log("🚀 GlobalLoginHandler: Triggering login popup");
+    onTrigger();
+
+    // Reset trigger flag after delay
+    setTimeout(() => {
+      isTriggeringRef.current = false;
+    }, 1000);
   };
 
   const startTimer = () => {
@@ -18,18 +66,26 @@ export default function GlobalLoginHandler({
 
     timerRef.current = setTimeout(() => {
       // 🔥 LOGIN ONLY WHEN EVERYTHING IS FREE
-      if (!isLoggedIn() && !blockLoginPopup && !isAnyPopupOpen) {
-        onTrigger();
-      }
+      safeTrigger(); // ✅ Use safeTrigger instead of direct onTrigger
     }, 5000);
   };
 
   useEffect(() => {
     const resetTimer = () => {
-      if (!blockLoginPopup && !isLoggedIn() && !isAnyPopupOpen) {
-        startTimer();
+      // Don't reset timer if any popup is open or user logged in
+      if (blockLoginPopup || isLoggedIn() || isAnyPopupOpen) {
+        return;
       }
+      startTimer();
     };
+
+    // ✅ Initial trigger on mount (with all checks)
+    if (!isLoggedIn() && !blockLoginPopup && !isAnyPopupOpen) {
+      // Small delay to ensure everything is loaded
+      setTimeout(() => {
+        safeTrigger();
+      }, 1000);
+    }
 
     const events = ["click", "scroll", "keydown"];
 

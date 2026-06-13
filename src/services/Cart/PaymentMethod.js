@@ -1,12 +1,13 @@
 import axios from "axios";
 
-const BASE_URL = "https://online-tech.in/api";
+// ✅ Sirf .env se URL lega
+const API_BASE_URL = process.env.REACT_APP_API_URL;
 
 /* ================= PAYMENT METHODS ================= */
 export const getPaymentMethods = async () => {
   try {
     const res = await axios.get(
-      `${BASE_URL}/PaymentMethod/GetPaymentMethod`
+      `${API_BASE_URL}PaymentMethod/GetPaymentMethod`
     );
 
     console.log(
@@ -34,7 +35,7 @@ export const getWalletBalance = async (
 ) => {
   try {
     const res = await axios.get(
-      `${BASE_URL}/WalletAPI/GetWalletByCustomerId`,
+      `${API_BASE_URL}WalletAPI/GetWalletByCustomerId`,
       {
         params: { customerId },
       }
@@ -66,7 +67,7 @@ export const getFamilyMembersByUserId =
   async (userId) => {
     try {
       const res = await axios.get(
-        `${BASE_URL}/Customer/GetFamilyMemberByUserId/${userId}`
+        `${API_BASE_URL}Customer/GetFamilyMemberByUserId/${userId}`
       );
 
       console.log(
@@ -91,7 +92,7 @@ export const getCartByUserId = async (
 ) => {
   try {
     const res = await axios.get(
-      `${BASE_URL}/MasterAPI/GetCartByUserId`,
+      `${API_BASE_URL}MasterAPI/GetCartByUserId`,
       {
         params: { userId },
       }
@@ -118,7 +119,7 @@ export const getUserAddressByUserId =
   async (userId) => {
     try {
       const res = await axios.get(
-        `${BASE_URL}/Customer/GetUserAddressByUserId/${userId}`
+        `${API_BASE_URL}Customer/GetUserAddressByUserId/${userId}`
       );
 
       console.log(
@@ -148,7 +149,7 @@ export const placeOrder = async (
     );
 
     const res = await axios.post(
-      `${BASE_URL}/Order/CreateOrder`,
+      `${API_BASE_URL}Order/CreateOrder`,
       orderPayload,
       {
         headers: {
@@ -180,7 +181,7 @@ export const deleteCart = async (
 ) => {
   try {
     const res = await axios.delete(
-      `${BASE_URL}/Cart/DeleteCart`,
+      `${API_BASE_URL}Cart/DeleteCart`,
       {
         params: { cartId },
       }

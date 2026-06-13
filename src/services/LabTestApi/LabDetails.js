@@ -1,7 +1,10 @@
 import axios from "axios";
 
-const BASE_API = "https://online-tech.in/api";
-const BASE_IMG = "https://www.online-tech.in";
+// ✅ Sirf .env se URL lega
+const API_BASE_URL = process.env.REACT_APP_API_URL?.replace(/\/$/, ''); // Remove trailing slash if present
+
+// ✅ Image URL bhi same domain se lega
+const BASE_IMG = API_BASE_URL?.replace('/api', '');
 
 /* ================= IMAGE HELPER ================= */
 const getImageUrl = (img, type = "test") => {
@@ -19,7 +22,7 @@ const getImageUrl = (img, type = "test") => {
 /* ================= FETCH LAB ================= */
 export const fetchLabDetails = async (labId) => {
   try {
-    const res = await axios.get(`${BASE_API}/Lab?id=${labId}`);
+    const res = await axios.get(`${API_BASE_URL}/Lab?id=${labId}`);
     const data = res.data;
 
     const lab = Array.isArray(data)
@@ -46,12 +49,12 @@ export const fetchLabTests = async ({
   labId,
   pageNumber = 1,
   pageSize = 2000,
-  search = "",        // ✅ NEW (search support)
-  symptomId = 0,      // ✅ flexible
+  search = "",
+  symptomId = 0,
 }) => {
   try {
     const payload = {
-      name: search || "",   // ✅ backend search key
+      name: search || "",
       labId: Number(labId),
       symptomId: Number(symptomId),
       pageNumber,
@@ -60,7 +63,7 @@ export const fetchLabTests = async ({
 
     console.log("📤 TEST API PAYLOAD:", payload);
 
-    const res = await axios.post(`${BASE_API}/Lab/TestSearch`, payload);
+    const res = await axios.post(`${API_BASE_URL}/Lab/TestSearch`, payload);
 
     console.log("📥 TEST API RESPONSE:", res.data);
 
@@ -69,12 +72,10 @@ export const fetchLabTests = async ({
     return list.map((t) => {
       let img = t.testImage || t.TestImage;
 
-      // ✅ fallback lab image
       if (!img && t?.lab?.lab_image) {
         img = getImageUrl(t.lab.lab_image, "lab");
       }
 
-      // ✅ convert relative → full url
       if (img && !img.startsWith("http")) {
         img = getImageUrl(img, "test");
       }
@@ -94,10 +95,25 @@ export const fetchLabTests = async ({
 /* ================= FETCH PACKAGES ================= */
 export const fetchPackages = async (labId) => {
   try {
-    const res = await axios.get(`${BASE_API}/Package?id=${labId}`);
+    const res = await axios.get(`${API_BASE_URL}/Package?id=${labId}`);
     return Array.isArray(res.data) ? res.data : res.data?.data || [];
   } catch (err) {
     console.error("❌ PACKAGE API ERROR:", err);
     return [];
+  }
+};
+
+/* ================= FETCH LAB DISTANCE ================= */
+export const fetchLabDistance = async ({ labId, userLat, userLng }) => {
+  try {
+    const response = await axios.get(
+      `${API_BASE_URL}/Lab/GetLabDistance?labId=${labId}&lat=${userLat}&lng=${userLng}`
+    );
+    
+    console.log("📏 Distance API Response:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("❌ Distance API Error:", error?.response || error);
+    return null;
   }
 };

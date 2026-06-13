@@ -14,8 +14,8 @@ import { useLocationContext } from "../../context/LocationContext";
 import { UserContext } from "../../context/UserContext";
 
 import LoginPopup from "../../component/common/LoginPopup";
-import { X } from "lucide-react";
-import { toast } from "react-toastify";
+import { X, Minus, Plus } from "lucide-react";
+// import { toast } from "react-toastify";
 
 import fallbackImg from "../assets/logo/appstore.png";
 import Address from "../../component/Profile/Address/Index";
@@ -31,6 +31,7 @@ export default function CartDrawer({ onClose }) {
   const [showPopup, setShowPopup] = useState(false);
   const [showAddressList, setShowAddressList] = useState(false);
   const [totalAmount, setTotalAmount] = useState(0);
+  const [updatingItemId, setUpdatingItemId] = useState(null);
 
   const { user } = useContext(UserContext);
   const userId = user?.userId;
@@ -101,15 +102,24 @@ export default function CartDrawer({ onClose }) {
     onClose && onClose();
   };
 
-  /* ================= REMOVE ================= */
+  /* ================= UPDATE QUANTITY FOR PRODUCTS ================= */
+  
+  const handleUpdateQuantity = async (item, change) => {
+    const newQuantity = (item.quantity || 1) + change;
+    
+    if (newQuantity < 1) {
+      await handleRemove(item);
+      return;
+    }
 
-  const handleRemove = async (item) => {
+    setUpdatingItemId(item.productId);
+
     try {
       const payload = {
         userId,
         productId: item.productId,
         categoryId: item.categoryId,
-        totalQuantity: -1,
+        totalQuantity: change,
         price: item.price,
         discount: item.discount || 0,
         coupon: "",
@@ -118,12 +128,35 @@ export default function CartDrawer({ onClose }) {
       await updateCartOnServer(payload);
 
       const { items } = await getCartByUserId(userId);
-
       dispatch(setCart(items || []));
     } catch (err) {
-      console.error("❌ REMOVE ERROR:", err);
+      console.error("❌ UPDATE QUANTITY ERROR:", err);
+    } finally {
+      setUpdatingItemId(null);
     }
   };
+
+  /* ================= REMOVE ================= */
+
+ const handleRemove = async (item) => {
+  try {
+    const payload = {
+      userId,
+      productId: item.productId,
+      categoryId: item.categoryId,
+      totalQuantity: -1,  // ❌ YAHI PROBLEM HAI
+      price: item.price,
+      discount: item.discount || 0,
+      coupon: "",
+    };
+
+    await updateCartOnServer(payload);  // ❌ Ye last item delete nhi kar raha
+    const { items } = await getCartByUserId(userId);
+    dispatch(setCart(items || []));
+  } catch (err) {
+    console.error("❌ REMOVE ERROR:", err);
+  }
+};
 
   /* ================= GROUP ITEMS ================= */
 
@@ -142,9 +175,82 @@ export default function CartDrawer({ onClose }) {
         (i.categoryId !== 2 && i.categoryId !== 3))
   );
 
-  /* ================= ITEM UI ================= */
+  /* ================= PRODUCT ITEM UI (with increment/decrement) ================= */
 
-  const renderItem = (item) => (
+  const renderProductItem = (item) => {
+    const isUpdating = updatingItemId === item.productId;
+    const quantity = item.quantity || 1;
+
+    return (
+      <div
+        key={`${item.productId}-${item.categoryId}`}
+        className="flex items-center gap-2 p-2 bg-white border rounded-lg shadow-sm mb-2"
+      >
+        <img
+          src={
+            item.image
+              ? item.image.startsWith("http")
+                ? item.image
+                : `https://www.online-tech.in/TestMasterImage/${item.image}`
+              : fallbackImg
+          }
+          className="w-12 h-12 rounded-md object-cover border"
+          alt="item"
+          onError={(e) => {
+            e.target.src = fallbackImg;
+          }}
+        />
+
+        <div className="flex-1 min-w-0">
+          <h6 className="text-xs font-semibold text-gray-800 truncate">
+            {item.name || "Item"}
+          </h6>
+
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-[11px] text-gray-500">
+              ₹{item.price}
+            </span>
+
+            <span className="text-xs font-bold text-green-600">
+              ₹{item.TotalPrice || item.price * item.quantity}
+            </span>
+          </div>
+
+          {/* Increment/Decrement Controls for Products only */}
+          <div className="flex items-center gap-2 mt-2">
+            <button
+              onClick={() => handleUpdateQuantity(item, -1)}
+              disabled={isUpdating}
+              className={`w-6 h-6 rounded-full flex items-center justify-center 
+                ${quantity <= 1 
+                  ? 'bg-red-100 text-red-600 hover:bg-red-200' 
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                } transition-colors disabled:opacity-50`}
+            >
+              <Minus size={12} />
+            </button>
+            
+            <span className="text-sm font-semibold min-w-[24px] text-center">
+              {isUpdating ? "..." : quantity}
+            </span>
+            
+            <button
+              onClick={() => handleUpdateQuantity(item, 1)}
+              disabled={isUpdating}
+              className="w-6 h-6 rounded-full bg-green-100 text-green-600 hover:bg-green-200 
+                transition-colors flex items-center justify-center disabled:opacity-50"
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /* ================= LAB TEST & PACKAGE ITEM UI (with Remove button) ================= */
+
+  const renderServiceItem = (item) => (
     <div
       key={`${item.productId}-${item.categoryId}`}
       className="flex items-center gap-2 p-2 bg-white border rounded-lg shadow-sm mb-2"
@@ -239,21 +345,24 @@ export default function CartDrawer({ onClose }) {
             </div>
           )}
 
+          {/* PRODUCTS SECTION - with increment/decrement */}
           {products.length > 0 && (
             <Section title="Products">
-              {products.map(renderItem)}
+              {products.map(renderProductItem)}
             </Section>
           )}
 
+          {/* LAB TESTS SECTION - with Remove button only */}
           {testServices.length > 0 && (
             <Section title="Lab Tests">
-              {testServices.map(renderItem)}
+              {testServices.map(renderServiceItem)}
             </Section>
           )}
 
+          {/* PACKAGES SECTION - with Remove button only */}
           {packages.length > 0 && (
             <Section title="Packages">
-              {packages.map(renderItem)}
+              {packages.map(renderServiceItem)}
             </Section>
           )}
 

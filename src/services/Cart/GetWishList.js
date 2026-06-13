@@ -1,9 +1,12 @@
 // src/api/wishlistAPI.js
 import axios from "axios";
 
+// ✅ Sirf .env se URL lega
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+
 export const getWishlistById = async (userId) => {
   try {
-    const url = `https://online-tech.in/api/WishlistAPI/GetWishlistById?id=${userId}`;
+    const url = `${API_BASE_URL}WishlistAPI/GetWishlistById?id=${userId}`;
     console.log("🌐 Fetching wishlist from:", url);
 
     const response = await axios.get(url, {

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Slider from "react-slick";
 import { getAllBanners } from "../../services/HomePage/BannerApi";
+
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 
@@ -12,13 +13,12 @@ export default function TrendingToday() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  // ✅ CUSTOM ARROWS
   const PrevArrow = ({ onClick }) => (
     <div
       onClick={onClick}
-      className="absolute left-0 top-1/2 -translate-y-1/2 z-10 
-      bg-white/80 hover:bg-red-500 text-red-500 hover:text-white 
-      shadow-lg p-3 rounded-full cursor-pointer transition duration-300"
+      className="absolute left-0 top-1/2 -translate-y-1/2 z-10
+      bg-white/80 hover:bg-red-500 text-red-500 hover:text-white
+      shadow-lg p-3 rounded-full cursor-pointer"
     >
       <FaChevronLeft size={18} />
     </div>
@@ -27,9 +27,9 @@ export default function TrendingToday() {
   const NextArrow = ({ onClick }) => (
     <div
       onClick={onClick}
-      className="absolute right-0 top-1/2 -translate-y-1/2 z-10 
-      bg-white/80 hover:bg-red-500 text-red-500 hover:text-white 
-      shadow-lg p-3 rounded-full cursor-pointer transition duration-300"
+      className="absolute right-0 top-1/2 -translate-y-1/2 z-10
+      bg-white/80 hover:bg-red-500 text-red-500 hover:text-white
+      shadow-lg p-3 rounded-full cursor-pointer"
     >
       <FaChevronRight size={18} />
     </div>
@@ -43,21 +43,27 @@ export default function TrendingToday() {
     slidesToScroll: 1,
     autoplay: true,
     autoplaySpeed: 2500,
-    pauseOnHover: false,
     variableWidth: true,
     prevArrow: <PrevArrow />,
     nextArrow: <NextArrow />,
   };
 
-  // ✅ FETCH BANNERS (bannerCategoryId = 4)
   useEffect(() => {
     const fetchBanners = async () => {
       try {
-        const data = await getAllBanners(4);
-        console.log("📦 API RESPONSE:", data);
-        setBanners(Array.isArray(data) ? data : []);
+        const res = await getAllBanners(4);
+
+        console.log("📦 API RESPONSE:", res);
+
+        const data = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
+          ? res.data
+          : [];
+
+        setBanners(data);
       } catch (error) {
-        console.error("Fetch Error:", error);
+        console.error("❌ Error:", error);
       } finally {
         setLoading(false);
       }
@@ -66,68 +72,71 @@ export default function TrendingToday() {
     fetchBanners();
   }, []);
 
-  // ✅ CLICK HANDLER (ONLY VALID productCategoryId)
+  const getImageUrl = (item) => {
+    const imageName =
+      item.image ||
+      item.bannerImage ||
+      item.imageName ||
+      item.bannerUrl;
+
+    if (!imageName) return "";
+
+    if (item.imageUrl) return item.imageUrl;
+
+    return `https://online-tech.in/BannerImage/${encodeURIComponent(
+      imageName.trim()
+    )}`;
+  };
+
   const handleBannerClick = (item) => {
-    console.log("🔥 Clicked Banner:", item);
-
     const categoryId = Number(item.productCategoryId);
-
     if (categoryId > 0) {
-      console.log("✅ Navigating to:", `/trending-today/${categoryId}`);
       navigate(`/trending-today/${categoryId}`);
-    } else {
-      console.warn("❌ Invalid productCategoryId:", item);
     }
   };
 
-  if (loading)
-    return <h5 className="text-center mt-4">Loading banners...</h5>;
+  const validBanners = useMemo(() => banners, [banners]);
 
-  if (banners.length === 0)
-    return <h5 className="text-center mt-4">No banners found</h5>;
+  if (loading) {
+    return (
+      <h5 className="text-center mt-4 text-red-500">
+        Loading banners...
+      </h5>
+    );
+  }
+
+  if (!validBanners.length) return null;
 
   return (
-    <div className="relative px-4 md:px-8 py-6 bg-gradient-to-br from-gray-50 to-white rounded-2xl shadow-xl mt-3 overflow-x-visible">
-      
-      {/* Heading */}
-    
+    <div className="relative px-4 md:px-8 py-6 bg-white rounded-2xl shadow-xl mt-3">
+     
        <h4 className="text-2xl md:text-3xl font-extrabold mb-6 text-red-600 tracking-wide text-center">
-   Trending Today
-</h4>
+          Trending Today
+      </h4>
 
       <Slider {...settings}>
-        {banners.map((item, i) => {
-          const imgUrl = `https://online-tech.in/BannerImage/${item.image}`;
+        {validBanners.map((item, i) => {
+          const imgUrl = getImageUrl(item);
 
           return (
-  <div key={i} className="px-2">
-    <div
-      onClick={() => handleBannerClick(item)}
-      className="relative w-[220px] h-[260px] rounded-xl overflow-hidden cursor-pointer group shadow-md hover:shadow-2xl transition duration-500 bg-white flex items-center justify-center"
-    >
-      <img
-        src={imgUrl}
-        alt={`banner-${i}`}
-        className="w-full h-full object-contain transform group-hover:scale-105 transition duration-500"
-        onError={(e) => {
-          e.target.src =
-            "https://via.placeholder.com/220x260?text=No+Image";
-        }}
-      />
-
-      {/* overlay */}
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-70 group-hover:opacity-90 transition" />
-
-      <div className="absolute bottom-3 left-3 right-3 text-white opacity-0 group-hover:opacity-100 transition duration-300">
-        <p className="text-sm font-semibold tracking-wide">
-          Trending →
-        </p>
-      </div>
-
-      <div className="absolute inset-0 rounded-xl border border-white/10 group-hover:border-pink-400 transition"></div>
-    </div>
-  </div>
-);''
+            <div key={item.id || i} className="px-2">
+              <div
+                onClick={() => handleBannerClick(item)}
+                className="w-[220px] h-[260px] rounded-xl overflow-hidden cursor-pointer shadow-md"
+              >
+                <img
+                  src={imgUrl}
+                  alt="banner"
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                  onError={(e) => {
+                    console.log("FAILED IMAGE:", imgUrl);
+                    e.target.src = "https://via.placeholder.com/220x260";
+                  }}
+                />
+              </div>
+            </div>
+          );
         })}
       </Slider>
     </div>

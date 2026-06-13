@@ -15,29 +15,25 @@ export default function SpecializedBanner() {
       try {
         const data = await getAllBanners(2);
         console.log("📦 API RESPONSE:", data);
-        setBanners(Array.isArray(data) ? data : []);
+
+        const list = Array.isArray(data) ? data : [];
+
+        setBanners(list);
       } catch (error) {
         console.error("Fetch Error:", error);
       } finally {
         setLoading(false);
       }
     };
+
     fetchBanners();
   }, []);
 
-  // ✅ UPDATED CLICK HANDLER
   const handleBannerClick = (item, e) => {
-    e.stopPropagation(); // slider issue fix
+    e.stopPropagation();
 
-    console.log("🔥 Clicked Banner:", item);
-    console.log("👉 productCategoryId:", item.productCategoryId);
+    if (Number(item.productCategoryId) === 0) return;
 
-    if (Number(item.productCategoryId) === 0) {
-      console.warn("❌ Blocked: productCategoryId = 0");
-      return;
-    }
-
-    console.log("✅ Navigating to:", `/brand/${item.productCategoryId}`);
     navigate(`/brand/${item.productCategoryId}`);
   };
 
@@ -46,7 +42,7 @@ export default function SpecializedBanner() {
       onClick={onClick}
       className="absolute left-0 top-1/2 -translate-y-1/2 z-10 
       bg-white/80 hover:bg-red-500 text-red-500 hover:text-white 
-      shadow-lg p-2 rounded-full cursor-pointer transition duration-300"
+      shadow-lg p-2 rounded-full cursor-pointer"
     >
       <FaChevronLeft size={16} />
     </div>
@@ -57,17 +53,11 @@ export default function SpecializedBanner() {
       onClick={onClick}
       className="absolute right-0 top-1/2 -translate-y-1/2 z-10 
       bg-white/80 hover:bg-red-500 text-red-500 hover:text-white 
-      shadow-lg p-2 rounded-full cursor-pointer transition duration-300"
+      shadow-lg p-2 rounded-full cursor-pointer"
     >
       <FaChevronRight size={16} />
     </div>
   );
-
-  if (loading)
-    return <h5 className="text-center my-2 mt-4">Loading banners...</h5>;
-
-  if (banners.length === 0)
-    return <h5 className="text-center my-2 mt-4">No banners found</h5>;
 
   const settings = {
     dots: false,
@@ -82,33 +72,47 @@ export default function SpecializedBanner() {
     nextArrow: <NextArrow />,
   };
 
+  if (loading)
+    return (
+      <h5 className="text-center my-2 mt-4">Loading banners...</h5>
+    );
+
+  // 🔥 IMPORTANT: REMOVE EMPTY IMAGE ITEMS
+  const validBanners = banners.filter(
+    (item) => item.image && item.image.trim() !== ""
+  );
+
+  if (validBanners.length === 0)
+    return <h5 className="text-center my-2 mt-4">No banners found</h5>;
+
   return (
     <div className="relative px-4 md:px-8 py-6 mt-3 bg-gradient-to-br from-gray-50 to-white rounded-2xl shadow-xl">
       
-        <h4 className="text-2xl md:text-3xl font-extrabold mb-6 text-red-600 tracking-wide text-center">
-   Specialized Banner
-</h4>
-      
+      <h4 className="text-2xl md:text-3xl font-extrabold mb-6 text-red-600 tracking-wide text-center">
+        Specialized Banner
+      </h4>
 
       <Slider {...settings}>
-        {banners.map((item, i) => {
-          const imgUrl = `https://online-tech.in/BannerImage/${item.image}`;
+        {validBanners.map((item, i) => {
+          const imgUrl = `https://online-tech.in/BannerImage/${encodeURIComponent(
+            item.image
+          )}`;
 
           return (
             <div key={i} className="px-2">
               <div
-                onClick={(e) => handleBannerClick(item, e)} // ✅ UPDATED
+                onClick={(e) => handleBannerClick(item, e)}
                 className="relative w-[220px] h-[260px] rounded-xl overflow-hidden cursor-pointer group shadow-md hover:shadow-2xl transition duration-500 bg-white flex items-center justify-center"
               >
                 <img
-        src={imgUrl}
-        alt={`banner-${i}`}
-        className="w-full h-full object-fit transform group-hover:scale-105 transition duration-500"
-        onError={(e) => {
-          e.target.src =
-            "https://via.placeholder.com/220x260?text=No+Image";
-        }}
-      />
+                  src={imgUrl}
+                  alt={`banner-${i}`}
+                  className="w-full h-full object-fit transform group-hover:scale-105 transition duration-500"
+                  onError={(e) => {
+                    // hide card completely if image fails
+                    e.target.closest("div").style.display = "none";
+                  }}
+                />
 
                 <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-70 group-hover:opacity-90 transition" />
 

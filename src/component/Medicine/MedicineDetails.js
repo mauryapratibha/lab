@@ -6,6 +6,10 @@ export default function MedicineDetails({ id, onClose }) {
   const [medicine, setMedicine] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+  const BASE_IMG = API_BASE_URL?.replace('/api/', '');
+
   useEffect(() => {
     if (!id) return;
 
@@ -15,8 +19,9 @@ export default function MedicineDetails({ id, onClose }) {
 
         console.log("🧪 MEDICINE ID:", id);
 
+        // ✅ Using env URL
         const res = await axios.get(
-          `https://online-tech.in/api/Medicine/GetMedicineById?id=${id}`
+          `${API_BASE_URL}Medicine/GetMedicineById?id=${id}`
         );
 
         console.log("📦 RESPONSE:", res.data);
@@ -31,7 +36,7 @@ export default function MedicineDetails({ id, onClose }) {
     };
 
     fetchMedicine();
-  }, [id]);
+  }, [id, API_BASE_URL]);
 
   // ================= LOADING =================
   if (loading) {
@@ -84,7 +89,7 @@ export default function MedicineDetails({ id, onClose }) {
             <img
               src={
                 medicine.image
-                  ? `https://online-tech.in/MedicineImage/${medicine.image
+                  ? `${BASE_IMG}/MedicineImage/${medicine.image
                       ?.trim()
                       .replace(/\s/g, "%20")}`
                   : "https://placehold.co/150x150"

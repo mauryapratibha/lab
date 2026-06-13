@@ -7,7 +7,9 @@ import { useSelector } from "react-redux";
 import { useCartActions } from "../../../hooks/useCartActions";
 import TestDetails from "../../LabTest/TestDetails";
 
-const BASE_IMG = "https://www.online-tech.in";
+// ✅ API Base URL from env
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+const BASE_IMG = API_BASE_URL?.replace('/api/', '').replace(/\/$/, '');
 
 const getImageUrl = (img) => {
   if (!img || img === "" || img === "null" || img === "undefined") {
@@ -55,8 +57,9 @@ export default function AllTests() {
       try {
         setLoading(true);
 
+        // ✅ Using env URL
         const res = await axios.get(
-          "https://online-tech.in/api/Lab/GetTestAll?pageNumber=1&pageSize=1000"
+          `${API_BASE_URL}Lab/GetTestAll?pageNumber=1&pageSize=1000`
         );
 
         const data = res?.data || [];
@@ -521,36 +524,36 @@ export default function AllTests() {
                     {selectedForCompare.map(test => (
                       <td key={test.TestID} className="border p-3">
                         {test.TestType || "—"}
-                      </td>
+                       </td>
                     ))}
-                  </tr>
+                   </tr>
                   
                   <tr>
                     <td className="border p-3 font-semibold">Sample Type</td>
                     {selectedForCompare.map(test => (
                       <td key={test.TestID} className="border p-3">
                         {test.SampleType || "—"}
-                      </td>
+                       </td>
                     ))}
-                  </tr>
+                   </tr>
                   
                   <tr className="bg-gray-50">
                     <td className="border p-3 font-semibold">Fasting Required</td>
                     {selectedForCompare.map(test => (
                       <td key={test.TestID} className="border p-3">
                         {test.IsFasting ? "Yes" : "No"}
-                      </td>
+                       </td>
                     ))}
-                  </tr>
+                   </tr>
                   
                   <tr>
                     <td className="border p-3 font-semibold">Report Time</td>
                     {selectedForCompare.map(test => (
                       <td key={test.TestID} className="border p-3">
                         {test.ReportTime || "24-48 hours"}
-                      </td>
+                       </td>
                     ))}
-                  </tr>
+                   </tr>
 
                   {/* Parameters Section */}
                   {getAllParameters().length > 0 && (
@@ -566,7 +569,7 @@ export default function AllTests() {
                           {selectedForCompare.map(test => (
                             <td key={test.TestID} className="border p-3 text-sm">
                               {getParameterValue(test, paramName)}
-                            </td>
+                             </td>
                           ))}
                         </tr>
                       ))}

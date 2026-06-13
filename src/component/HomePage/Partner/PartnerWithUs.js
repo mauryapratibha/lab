@@ -23,6 +23,9 @@ export default function PartnerWithUs({ open, setOpen }) {
   const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   // ✅ About Us ki tarh top se open
   useEffect(() => {
     window.scrollTo({
@@ -74,8 +77,9 @@ export default function PartnerWithUs({ open, setOpen }) {
         formData.append("Image", image);
       }
 
+      // ✅ Using env URL
       const res = await axios.post(
-        "https://online-tech.in/api/Customer/InsertPartner",
+        `${API_BASE_URL}Customer/InsertPartner`,
         formData,
         {
           headers: {

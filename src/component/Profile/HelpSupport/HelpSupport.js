@@ -12,8 +12,10 @@ export default function HelpSupport() {
 
   const fetchQuestions = async () => {
     try {
+      // ✅ .env use karega
+      const API_BASE_URL = process.env.REACT_APP_API_URL;
       const response = await fetch(
-        "https://online-tech.in/api/Rating/GetAllQuestions"
+        `${API_BASE_URL}Rating/GetAllQuestions`
       );
       const data = await response.json();
 

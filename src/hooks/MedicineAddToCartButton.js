@@ -1,6 +1,5 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import { FaShoppingCart } from "react-icons/fa";
 import { useCartActions } from "../../hooks/useCartActions";
 
 export default function MedicineAddToCartButton({ medicine }) {
@@ -9,18 +8,18 @@ export default function MedicineAddToCartButton({ medicine }) {
 
   const user = JSON.parse(localStorage.getItem("medarphaUser") || "{}");
 
-  // ✅ SAFE ID (IMPORTANT FIX)
   const medicineId = medicine?.id || medicine?.companyMedicineId;
 
-  const isInCart = cart.some(
-    (item) =>
-      Number(item.productId) === Number(medicineId) &&
-      Number(item.categoryId) === 1
-  );
+  // ✅ CART QTY
+  const qty =
+    cart.find(
+      (item) =>
+        Number(item.productId) === Number(medicineId) &&
+        Number(item.categoryId) === 1
+    )?.quantity || 0;
 
-  // ================= BUILD ITEM =================
   const buildItem = () => ({
-    productId: medicineId, // ✅ FIXED
+    productId: medicineId,
     categoryId: 1,
     name: medicine?.product || medicine?.medicineName,
     price: Number(medicine?.salePrice || 0),
@@ -29,7 +28,7 @@ export default function MedicineAddToCartButton({ medicine }) {
     userId: user?.userId,
   });
 
-  const handleClick = (e) => {
+  const handleAdd = (e) => {
     e.stopPropagation();
 
     if (!medicineId) {
@@ -37,31 +36,54 @@ export default function MedicineAddToCartButton({ medicine }) {
       return;
     }
 
-    const item = buildItem();
-
-    console.log("🚀 MEDICINE CART CLICK:", item);
-
-    if (isInCart) {
-      console.log("🗑️ REMOVE FROM CART");
-      removeItem(item);
-    } else {
-      console.log("➕ ADD TO CART");
-      addWithReplaceCheck(item);
-    }
+    addWithReplaceCheck(buildItem());
   };
+
+  const handleRemove = (e) => {
+    e.stopPropagation();
+
+    if (!medicineId) {
+      console.error("❌ Medicine ID missing", medicine);
+      return;
+    }
+
+    removeItem(buildItem());
+  };
+
+  // ✅ SAME UI AS STORE PAGE
+  if (qty > 0) {
+    return (
+      <div
+        className="flex items-center gap-2"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={handleRemove}
+          className="w-6 h-6 rounded bg-red-100 text-red-600 font-bold"
+        >
+          -
+        </button>
+
+        <span className="text-sm font-semibold min-w-[20px] text-center">
+          {qty}
+        </span>
+
+        <button
+          onClick={handleAdd}
+          className="w-6 h-6 rounded bg-green-100 text-green-600 font-bold"
+        >
+          +
+        </button>
+      </div>
+    );
+  }
 
   return (
     <button
-      onClick={handleClick}
-      className={`flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-semibold border transition
-        ${
-          isInCart
-            ? "bg-red-50 text-red-600 border-red-500"
-            : "bg-blue-100 text-blue-600 border-blue-500"
-        }`}
+      onClick={handleAdd}
+      className="px-3 py-1 text-xs bg-blue-100 text-blue-600 border border-blue-500 rounded-md font-semibold"
     >
-      <FaShoppingCart size={12} />
-      {isInCart ? "Remove" : "Add"}
+      Add
     </button>
   );
 }

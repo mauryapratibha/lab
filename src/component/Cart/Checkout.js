@@ -21,22 +21,25 @@ export default function CheckoutModal({
 
   const payableAmount = Number(totalAmount || 0) - Number(totalDiscount || 0);
 
+  // ✅ API Base URL from env
+  const API_BASE_URL = process.env.REACT_APP_API_URL;
+
   useEffect(() => {
     axios
-      .get(`https://online-tech.in/api/Customer/GetUserAddressByUserId/${userId}`)
+      .get(`${API_BASE_URL}Customer/GetUserAddressByUserId/${userId}`)
       .then((res) => {
         setAddressList(res.data || []);
         if (res.data?.length > 0) setSelectedAddressId(res.data[0].id);
       })
       .catch(() => toast.error("Failed to load address"));
-  }, [userId]);
+  }, [userId, API_BASE_URL]);
 
   useEffect(() => {
     axios
-      .get(`https://online-tech.in/api/MasterAPI/GetCartByUserId?userId=${userId}`)
+      .get(`${API_BASE_URL}MasterAPI/GetCartByUserId?userId=${userId}`)
       .then((res) => setCartData(res.data?.data?.[0] || { itemsJson: "[]" }))
       .catch(() => setCartData({ itemsJson: "[]" }));
-  }, [userId]);
+  }, [userId, API_BASE_URL]);
 
   const isMedicineOrder = useMemo(() => {
     if (!cartData?.itemsJson) return false;
@@ -83,7 +86,7 @@ export default function CheckoutModal({
       console.log("📦 FINAL ORDER PAYLOAD");
       console.table(payload);
 
-      const res = await axios.post("https://online-tech.in/api/Order/CreateOrder", payload);
+      const res = await axios.post(`${API_BASE_URL}Order/CreateOrder`, payload);
       console.log("✅ ORDER RESPONSE", res.data);
 
       toast.success("Order placed successfully");
@@ -108,7 +111,7 @@ export default function CheckoutModal({
         zIndex: 1000,
       }}
     >
-      <ToastContainer position="bottom-right" autoClose={3000} /> {/* ✅ bottom-right */}
+      <ToastContainer position="bottom-right" autoClose={3000} />
       <div
         style={{
           background: "#fff",

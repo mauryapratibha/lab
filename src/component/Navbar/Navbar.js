@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom"; // Added useNavigate
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   FaMapMarkerAlt,
   FaBars,
@@ -24,7 +24,7 @@ import MobileSidebar from "./MobileSidebar";
 import logo from "../assets/images/medrpha_logo.png";
 import cartIcon from "../assets/images/add to cart.png";
 
-import useNavbarAPI from "../../services/Navbar/NavbarAPI"; // Updated import path
+import useNavbarAPI from "../../services/Navbar/NavbarAPI";
 
 export default function Navbar({ onCartClick }) {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
@@ -33,7 +33,7 @@ export default function Navbar({ onCartClick }) {
   const [showLogoutPopup, setShowLogoutPopup] = useState(false);
 
   const location = useLocation();
-  const navigate = useNavigate(); // Added missing navigate
+  const navigate = useNavigate();
 
   const {
     user,
@@ -74,92 +74,98 @@ export default function Navbar({ onCartClick }) {
   return (
     <>
       <nav className="fixed top-0 w-full bg-white shadow-sm z-50">
-        <div className="h-16 md:h-20 px-2 sm:px-3 md:px-4 flex items-center justify-between gap-2">
-          {/* LEFT */}
-          <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="h-16 md:h-[72px] px-4 md:px-6 lg:px-8 flex items-center justify-between gap-4">
+          
+          {/* LEFT SECTION */}
+          <div className="flex items-center gap-3">
             <button
-              className="lg:hidden w-9 h-9 md:w-10 md:h-10 rounded-xl border border-gray-200 flex items-center justify-center hover:bg-gray-100 transition"
+              className="lg:hidden w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-all duration-200"
               onClick={(e) => {
                 e.stopPropagation();
                 setShowMobileMenu(true);
               }}
             >
-              <FaBars size={17} />
+              <FaBars size={18} />
             </button>
 
-            <Link to="/">
-              <img src={logo} alt="logo" className="h-6 sm:h-7 md:h-9 object-contain" />
+            <Link to="/" className="flex-shrink-0">
+              <img src={logo} alt="logo" className="h-8 md:h-10 object-contain" />
             </Link>
           </div>
 
-          {/* SEARCH */}
-          <div className="hidden lg:flex flex-1 mx-4 max-w-xl">
+          {/* SEARCH BAR - DESKTOP */}
+          <div className="hidden lg:block flex-1 max-w-2xl mx-6">
             <SearchBar />
           </div>
 
-          {/* RIGHT */}
-          <div className="flex items-center justify-end gap-2 sm:gap-3 md:gap-5">
-            {/* LOCATION */}
+          {/* RIGHT SECTION */}
+          <div className="flex items-center gap-4">
+            
+            {/* LOCATION PICKER */}
+            <div className="hidden md:flex items-center gap-2 text-gray-600 cursor-pointer group">
+              <FaMapMarkerAlt className="text-red-500 text-base flex-shrink-0" />
             <div
               onClick={fetchLocation}
-              className="hidden md:flex items-center gap-1 text-gray-600 text-xs lg:text-sm cursor-pointer max-w-[120px] lg:max-w-[220px] hover:text-red-500 transition"
+                className="flex items-center gap-1"
             >
-              <FaMapMarkerAlt className="text-red-500 text-sm lg:text-lg flex-shrink-0" />
-              <span className="truncate font-medium">
-                {loading ? "Detecting..." : address || "Location"}
+                <span className="text-sm font-medium truncate max-w-[120px] lg:max-w-[180px]">
+                  {loading ? "Detecting..." : address || "Select Location"}
               </span>
               <FaChevronDown
                 onClick={(e) => {
                   e.stopPropagation();
                   setOpenPopup(true);
                 }}
-                className="text-gray-500 text-[10px] flex-shrink-0 cursor-pointer"
+                  className="text-gray-400 text-xs cursor-pointer hover:text-gray-600 transition-colors"
               />
+              </div>
             </div>
 
-            {/* DOWNLOAD APP */}
-            <button className="hidden 2xl:flex items-center gap-2 border border-red-500 text-red-500 px-3 py-2 rounded-xl text-sm hover:bg-red-50 transition-all duration-200">
-              <Download size={15} />
-              Download App
+            {/* DOWNLOAD APP BUTTON */}
+            <button className="hidden xl:flex items-center gap-2 px-4 py-2 rounded-full border border-red-500 text-red-500 text-sm font-medium hover:bg-red-50 transition-all duration-200">
+              <Download size={16} />
+              <span>Download App</span>
             </button>
 
-            {/* CART */}
+            {/* CART ICON */}
             <div
-              className="relative cursor-pointer flex items-center justify-center w-9 h-9 md:w-10 md:h-10 mr-1 sm:mr-2"
+              className="relative cursor-pointer p-2 hover:bg-gray-50 rounded-full transition-colors duration-200"
               onClick={(e) => {
                 e.stopPropagation();
                 openCart();
               }}
             >
-              <img src={cartIcon} alt="cart" className="w-5 h-5 md:w-6 md:h-6 object-contain" />
+              <img src={cartIcon} alt="cart" className="w-5 h-5 object-contain" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full font-semibold">
-                  {totalItems}
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full font-semibold">
+                  {totalItems > 9 ? '9+' : totalItems}
                 </span>
               )}
             </div>
 
-            {/* USER */}
+            {/* USER PROFILE */}
             {user ? (
               <div className="relative" onClick={(e) => e.stopPropagation()}>
                 <button
                   onClick={() => setShowProfileDropdown((prev) => !prev)}
-                  className="flex items-center gap-2 border border-red-500 text-red-500 pl-1.5 pr-2 sm:pr-3 py-1 rounded-full text-[11px] sm:text-xs md:text-sm hover:bg-red-50 transition-all duration-200 max-w-[115px] sm:max-w-[150px]"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-red-500 text-red-500 hover:bg-red-50 transition-all duration-200"
                 >
-                  <div className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-red-100 flex items-center justify-center text-[10px] md:text-[11px] font-bold flex-shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-red-100 flex items-center justify-center text-xs font-bold text-red-600 flex-shrink-0">
                     {displayName?.charAt(0)}
                   </div>
-                  <span className="truncate font-medium">{displayName}</span>
+                  <span className="text-sm font-medium hidden sm:inline-block max-w-[100px] truncate">
+                    {displayName}
+                  </span>
                 </button>
 
                 {showProfileDropdown && (
-                  <div className="absolute right-0 mt-3 w-64 max-w-[92vw] bg-white shadow-2xl rounded-3xl py-3 z-50 border border-gray-100 overflow-hidden">
-                    <div className="px-5 pb-4 border-b">
+                  <div className="absolute right-0 mt-3 w-56 bg-white shadow-xl rounded-2xl py-2 z-50 border border-gray-100">
+                    <div className="px-4 pb-3 mb-2 border-b border-gray-100">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-500 font-bold text-lg">
+                        <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center text-red-500 font-bold text-base">
                           {displayName?.charAt(0)}
                         </div>
-                        <div className="min-w-0">
+                        <div className="flex-1 min-w-0">
                           <h4 className="font-semibold text-sm text-gray-800 truncate">
                             {displayName}
                           </h4>
@@ -169,19 +175,19 @@ export default function Navbar({ onCartClick }) {
 
                     <button
                       onClick={() => handleNavigate("/profile")}
-                      className="w-full flex items-center gap-3 px-5 py-3 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all duration-200 font-medium"
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors duration-200"
                     >
-                      <User size={18} className="text-gray-500" />
-                      My Profile
+                      <User size={16} className="text-gray-400" />
+                      <span>My Profile</span>
                     </button>
 
-                    <div className="px-4 pt-2">
+                    <div className="px-4 pt-2 pb-1">
                       <button
                         onClick={handleLogoutClick}
-                        className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm bg-gradient-to-r from-red-500 to-red-600 text-white rounded-2xl font-semibold shadow-md hover:from-red-600 hover:to-red-700 active:scale-[0.98] transition-all duration-200"
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-all duration-200"
                       >
-                        <LogOut size={18} />
-                        Logout
+                        <LogOut size={16} />
+                        <span>Logout</span>
                       </button>
                     </div>
                   </div>
@@ -195,36 +201,36 @@ export default function Navbar({ onCartClick }) {
           </div>
         </div>
 
-        {/* MOBILE SEARCH */}
-        <div className="lg:hidden px-2 sm:px-3 pb-3 bg-white border-t">
+        {/* MOBILE SEARCH BAR */}
+        <div className="lg:hidden px-4 pb-3 bg-white border-t border-gray-100">
           <SearchBar />
         </div>
       </nav>
 
-      {/* DESKTOP SECOND NAV */}
-      <div className="hidden lg:flex fixed top-20 w-full bg-white border-y h-14 items-center justify-center z-40 shadow-sm">
-        <div className="flex gap-3">
+      {/* DESKTOP SECONDARY NAVIGATION */}
+      <div className="hidden lg:flex fixed top-[72px] w-full bg-white border-b border-gray-100 h-14 items-center justify-center z-40 shadow-sm">
+        <div className="flex gap-2">
           {navItems.map((item, index) => {
             const isActive =
               location.pathname === item.route &&
               (!item.from || location.state?.from === item.from);
             return (
-              <div
+              <button
                 key={index}
                 onClick={() =>
                   navigate(item.route, {
                     state: { from: item.from, name: item.name },
                   })
                 }
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium cursor-pointer transition-all duration-200 ${
+                className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
                   isActive
-                    ? "bg-red-50 text-red-500 border border-red-100 shadow-sm"
-                    : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-red-50 text-red-500"
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >
                 {item.icon}
-                {item.name}
-              </div>
+                <span>{item.name}</span>
+              </button>
             );
           })}
         </div>

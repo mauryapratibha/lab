@@ -1,6 +1,8 @@
 import axios from "axios";
 
-const BASE_URL = "https://online-tech.in/api/Medicine";
+// ✅ Sirf .env se URL lega
+const API_BASE_URL = process.env.REACT_APP_API_URL;
+const BASE_URL = `${API_BASE_URL}Medicine`;
 
 export const fetchMedicineByBrand = async (brandId) => {
   try {

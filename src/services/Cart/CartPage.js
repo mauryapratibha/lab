@@ -1,6 +1,7 @@
 import axios from "axios";
 
-const API_BASE_URL = "https://online-tech.in/api/";
+// ✅ Sirf .env se URL lega, koi fallback nahi
+const API_BASE_URL = process.env.REACT_APP_API_URL;
 
 /* ================= GET CART ================= */
 export const getCartByUserId = async (userId) => {
@@ -57,7 +58,7 @@ export const updateCartOnServer = async (payload) => {
         userId: payload.userId,
         productId: Number(payload.productId),
         categoryId: Number(payload.categoryId),
-        totalQuantity: Number(payload.totalQuantity), // 🔥 VERY IMPORTANT
+        totalQuantity: Number(payload.totalQuantity),
         price: Number(payload.price || 0),
         discount: Number(payload.discount || 0),
         coupon: payload.coupon || "",
@@ -77,9 +78,9 @@ export const deleteCartOnServer = async (cartId) => {
     console.log("📡 DELETE API HIT");
 
     const res = await axios.post(
-      "https://online-tech.in/api/MasterAPI/DeleteCart",
+      `${API_BASE_URL}MasterAPI/DeleteCart`,
       {
-        cardId: Number(cartId), // 🔥 FIX HERE (IMPORTANT)
+        cardId: Number(cartId),
       }
     );
 
